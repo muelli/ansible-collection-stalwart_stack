@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- caddy_front: the play also waits for the certificate of the Bulwark host name (when caddy_front generates its
+  site), so a DNS or ACME failure for it is reported with its reason instead of showing up later in the journal.
+  A Bulwark host directly below a wildcard domain is now served by that wildcard certificate, like the
+  Stalwart names.
+
 - stalwart_install: Vandelay (optional) 1.1.0, with the checksums of both architectures.
 
 - stalwart_config: `stalwart_outbound_ips` sets the local addresses Stalwart delivers from (an

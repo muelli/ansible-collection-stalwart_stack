@@ -173,6 +173,15 @@
       (everything on those names goes to Stalwart), so caddy_domains and the hosts of caddy_user_instances
       must use other names. A mail domain without `serve_http: true` can carry a site of your own.
 
+- name: Find the Bulwark site that caddy_front generated
+  ansible.builtin.set_fact:
+    # Empty when Bulwark has no host name, is disabled, or a caddy_domains entry or user
+    # instance host of the same name replaced the generated site (it is used as written).
+    caddy_bulwark_site_names: >-
+      {{ caddy_all_domains | selectattr('name', 'equalto', bulwark_hostname | default(''))
+         | selectattr('state', 'equalto', 'present') | selectattr('directive', 'defined')
+         | selectattr('directive', 'equalto', caddy_bulwark_directive) | map(attribute='name') | list }}
+
 - name: Work out which Caddy certificate serves each Stalwart name
   ansible.builtin.set_fact:
     # name -> directory name in Caddy's certificate storage. A name one label
@@ -180,7 +189,8 @@
     caddy_cert_source: >-
       {%- set src = {} -%}
       {%- set names = (caddy_stalwart_entries | selectattr('state', 'equalto', 'present') | map(attribute='name') | list)
-                      + (caddy_stalwart_subdomain_sites | selectattr('state', 'equalto', 'present') | map(attribute='name') | list) -%}
+                      + (caddy_stalwart_subdomain_sites | selectattr('state', 'equalto', 'present') | map(attribute='name') | list)
+                      + caddy_bulwark_site_names -%}
       {%- for n in names -%}
       {%- set ns = namespace(v=n) -%}
       {%- for p in caddy_wildcard_parents -%}
@@ -396,10 +406,12 @@
 - name: List the names whose certificate Caddy has to provide
   ansible.builtin.set_fact:
     # The Stalwart domains that Stalwart has no copy of yet, and every
-    # subdomain site (those are served by Caddy only, nothing is copied).
+    # subdomain site (those are served by Caddy only, nothing is copied), and the
+    # Bulwark host.
     caddy_names_to_wait: >-
       {{ stalwart_local_certs.results | rejectattr('stat.exists') | map(attribute='item.name') | list
-         + (caddy_stalwart_subdomain_sites | selectattr('state', 'equalto', 'present') | map(attribute='name') | list) }}
+         + (caddy_stalwart_subdomain_sites | selectattr('state', 'equalto', 'present') | map(attribute='name') | list)
+         + caddy_bulwark_site_names }}
 
 - name: Wait for Caddy to obtain missing certificates
   block:
