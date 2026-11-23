@@ -48,8 +48,11 @@ stalwart_cli_checksum: "{{ (stalwart_cli_checksums[stalwart_cli_version] | defau
 # and runs by hand (`vandelay import ...`, `vandelay export ...`); nothing in
 # these roles calls it. Off by default.
 stalwart_install_vandelay: false
-stalwart_vandelay_version: "1.0.15"
+stalwart_vandelay_version: "1.1.0"
 stalwart_vandelay_checksums:
+  "1.1.0":
+    x86_64: "sha256:e1a7bd667d11142c7071232099c749e7fd84f46fa50d8b2a71f0de0fe5b79746"
+    aarch64: "sha256:75d8ca2867ce17a8a88670f21923230af2ea51d15f05bcf7133114c87f575a3d"
   "1.0.15":
     x86_64: "sha256:e019a86d1feda1b34847f2771f9720c3bf10e160aa3f0a8911c1e23a3fea0892"
     aarch64: "sha256:bdc22bcecdbf938513ae7b43dc0a2bb860600cbb92e122e7912ba087931149c0"

@@ -20,7 +20,7 @@ argument_specs:
       stalwart_cli_checksum: {type: str, description: "Override the looked-up CLI checksum (sha256:...)."}
       stalwart_verify_sigstore: {type: bool, default: false, description: "Also verify the sigstore bundle; needs cosign on the target."}
       stalwart_install_vandelay: {type: bool, default: false, description: "Also install Vandelay, the account migration tool."}
-      stalwart_vandelay_version: {type: str, default: "1.0.15", description: "Vandelay release."}
+      stalwart_vandelay_version: {type: str, default: "1.1.0", description: "Vandelay release."}
       stalwart_vandelay_checksums: {type: dict, description: "Per version and architecture sha256, same shape as stalwart_checksums."}
       stalwart_vandelay_checksum: {type: str, description: "Override the looked-up Vandelay checksum."}
       stalwart_system_user: {type: str, default: stalwart, description: "Account the server runs as."}

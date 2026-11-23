@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- stalwart_install: Vandelay (optional) 1.1.0, with the checksums of both architectures.
+
 - stalwart_config: `stalwart_outbound_ips` sets the local addresses Stalwart delivers from (an
   MtaConnectionStrategy with `localIps` and an optional EHLO name per address, selected in
   MtaOutboundStrategy.connection), so mail leaves from the address that has the PTR record.
