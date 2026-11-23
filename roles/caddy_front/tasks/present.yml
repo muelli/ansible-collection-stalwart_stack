@@ -345,11 +345,24 @@
 
 - name: Wait for Caddy to obtain missing certificates
   block:
+    # One shared deadline for all names (not one timeout per name), and an early exit when the
+    # ACME server rejects the account ("JWS verification"): that does not heal by waiting.
     - name: Wait for the certificate files
-      ansible.builtin.wait_for:
-        path: "{{ caddy_certs_dir }}/{{ caddy_cert_source[item] }}/{{ caddy_cert_source[item] }}.crt"
-        timeout: "{{ caddy_cert_wait_timeout }}"
-      loop: "{{ caddy_names_to_wait }}"
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          files=({% for n in caddy_names_to_wait %}'{{ caddy_certs_dir }}/{{ caddy_cert_source[n] }}/{{ caddy_cert_source[n] }}.crt' {% endfor %})
+          deadline=$(( $(date +%s) + {{ caddy_cert_wait_timeout }} ))
+          inv=$(systemctl show caddy --property=InvocationID --value)
+          while :; do
+            missing=0
+            for f in "${files[@]}"; do [ -s "$f" ] || missing=1; done
+            [ $missing = 0 ] && exit 0
+            if journalctl --no-pager -o cat _SYSTEMD_INVOCATION_ID="$inv" | grep -q 'JWS verification'; then exit 3; fi
+            [ "$(date +%s)" -ge "$deadline" ] && exit 2
+            sleep 3
+          done
+      changed_when: false
   rescue:
     - name: Find this run of the Caddy service in the journal
       ansible.builtin.command:
@@ -374,6 +387,22 @@
         caddy_other_problems: >-
           {% set out = [] %}{% for l in caddy_failure_log.stdout_lines %}{% if l is match('^[{].*[}]$') %}{% set j = l | from_json %}{% if j.level | default('') in ['warn', 'warning', 'error', 'fatal', 'panic'] and j.identifier is not defined and j.msg | default('') not in ['will retry', 'job failed', 'could not get certificate from issuer'] %}{% set _ = out.append(('%H:%M:%S' | strftime(j.ts | default(0) | int)) ~ ' ' ~ j.level ~ ' ' ~ j.logger | default('') ~ ': ' ~ j.msg | default('') ~ (' - ' ~ (j.error | string | truncate(300)) if j.error is defined else '')) %}{% endif %}{% endif %}{% endfor %}{{ (out | unique | list)[-10:] }}
 
+    # Several certificate jobs that start at once can each create an ACME account and overwrite
+    # one another's key, leaving a key that does not belong to the registered account. The CA
+    # then answers every order with "JWS verification error". Set the account aside and let
+    # Caddy register a fresh one.
+    - name: Set a mismatched ACME account aside
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          d={{ (caddy_certs_dir | dirname | dirname ~ '/acme/' ~ caddy_certs_dir | basename ~ '/users') | quote }}
+          [ -d "$d" ] || exit 0
+          mv "$d" "$d-broken-$(date +%s)"
+          systemctl restart caddy
+      when: caddy_failure_log.stdout is search('JWS verification')
+      register: caddy_account_reset
+      changed_when: caddy_account_reset.rc == 0
+
     - name: Check which certificates are still missing
       ansible.builtin.stat:
         path: "{{ caddy_certs_dir }}/{{ caddy_cert_source[item] }}/{{ caddy_cert_source[item] }}.crt"
@@ -384,6 +413,10 @@
       ansible.builtin.fail:
         msg: |-
           Caddy did not produce a certificate within {{ caddy_cert_wait_timeout }}s.
+          {% if caddy_failure_log.stdout is search('JWS verification') %}
+          The ACME server rejected Caddy's account ("JWS verification error"): the account key did not match its registration.
+          The account was set aside and Caddy restarted; run again and it registers a fresh one.
+          {% endif %}
           Waited for these certificates (name: file in {{ caddy_certs_dir }}):
           {% for r in caddy_still_missing.results %}
             {{ r.item }}: {{ caddy_cert_source[r.item] }}/{{ caddy_cert_source[r.item] }}.crt ({{ 'present now' if r.stat.exists else 'MISSING' }})
