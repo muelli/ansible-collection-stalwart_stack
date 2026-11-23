@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- stalwart_config: `stalwart_outbound_ips` sets the local addresses Stalwart delivers from (an
+  MtaConnectionStrategy with `localIps` and an optional EHLO name per address, selected in
+  MtaOutboundStrategy.connection), so mail leaves from the address that has the PTR record.
+
 - caddy_front: on a host without an ACME account, Caddy first starts with only the Stalwart host name, so
   one certificate job creates the account; the other sites load once that certificate (or its failure)
   is in. Before, parallel jobs overwrote each other's account key and Let's Encrypt answered every order with

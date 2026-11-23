@@ -141,6 +141,15 @@ argument_specs:
       stalwart_check_mail_send_packages: {type: list, elements: str, default: [python3-dkim, python3-spf, python3-nacl, python3-dnspython], description: "Packages the test mail probe needs; only named in the warning when they are missing."}
       stalwart_permissive_cors: {type: bool, default: false, description: "Stalwart's own allow-every-origin switch."}
       stalwart_absent_dns_providers: {type: list, elements: str, default: [], description: "DNS providers (dns_key_map names) that are no longer wanted."}
+      stalwart_outbound_strategy_name: {type: str, default: outbound-ips, description: "Name of the connection strategy that carries stalwart_outbound_ips."}
+      stalwart_outbound_ips:
+        type: list
+        elements: dict
+        default: []
+        description: Local addresses outgoing mail is sent from (empty keeps Stalwart's default).
+        options:
+          ip: {type: str, required: true, description: "IPv4 or IPv6 address configured on this host."}
+          ehlo: {type: str, description: "EHLO host name used from this address; should match its PTR."}
       stalwart_relay_hosts:
         type: list
         elements: dict

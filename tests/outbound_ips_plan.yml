@@ -1,0 +1,51 @@
+---
+# Offline check of the source addresses in the plan (run by tests/run.sh; no host needed):
+# stalwart_outbound_ips becomes one MtaConnectionStrategy and MtaOutboundStrategy.connection
+# selects it; without addresses the built-in `default` strategy stays selected.
+- name: Render the plan for outbound addresses
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  vars_files:
+    - ../roles/stalwart_config/defaults/main.yml
+  tasks:
+    - name: With addresses
+      ansible.builtin.set_fact:
+        stalwart_hostname: mail.example.org
+        stalwart_domains: [{name: example.org, state: present}]
+        stalwart_outbound_ips:
+          - {ip: '2001:db8::25', ehlo: mail.example.org}
+          - {ip: 192.0.2.25}
+    - name: Render
+      ansible.builtin.set_fact:
+        ops: >-
+          {{ lookup('ansible.builtin.template', '../roles/stalwart_config/templates/plan.ndjson.j2').splitlines() | map('from_json') | list }}
+    - name: Pick the objects
+      ansible.builtin.set_fact:
+        strategy: "{{ (ops | selectattr('object', 'equalto', 'MtaConnectionStrategy') | first) }}"
+        outbound: "{{ (ops | selectattr('object', 'equalto', 'MtaOutboundStrategy') | first).value }}"
+    - name: Check it
+      ansible.builtin.assert:
+        that:
+          - strategy['@type'] == 'upsert'
+          - strategy.matchOn == ['name']
+          - "(strategy.value.values() | first).name == 'outbound-ips'"
+          - "(strategy.value.values() | first).ehloHostname == 'mail.example.org'"
+          - "(strategy.value.values() | first).localIps['0'] == {'localIp': '2001:db8::25', 'ehloHostname': 'mail.example.org'}"
+          - "(strategy.value.values() | first).localIps['1'] == {'localIp': '192.0.2.25'}"
+          - "outbound.connection == {'else': \"'outbound-ips'\"}"
+        quiet: true
+
+    - name: Without addresses
+      ansible.builtin.set_fact:
+        stalwart_outbound_ips: []
+    - name: Render again
+      ansible.builtin.set_fact:
+        ops: >-
+          {{ lookup('ansible.builtin.template', '../roles/stalwart_config/templates/plan.ndjson.j2').splitlines() | map('from_json') | list }}
+    - name: Check the default stays
+      ansible.builtin.assert:
+        that:
+          - "ops | selectattr('object', 'equalto', 'MtaConnectionStrategy') | list | length == 0"
+          - "(ops | selectattr('object', 'equalto', 'MtaOutboundStrategy') | first).value.connection == {'else': \"'default'\"}"
+        quiet: true

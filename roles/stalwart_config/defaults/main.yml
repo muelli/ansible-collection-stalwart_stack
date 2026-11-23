@@ -271,6 +271,17 @@ stalwart_absent_domain_ids: {}
 #     state: present                # default; absent destroys the relay in Stalwart
 stalwart_relay_hosts: []
 
+# Local addresses Stalwart connects from when it delivers to other servers
+# (an MtaConnectionStrategy named `stalwart_outbound_strategy_name`, selected in
+# MtaOutboundStrategy.connection). Each address must be configured on this host,
+# and its reverse DNS (PTR) should resolve to the `ehlo` name, which in turn
+# should resolve back to the address. Empty: Stalwart's `default` strategy, so
+# the operating system picks the source address.
+#   - ip: 2001:db8:1::25          # IPv4 or IPv6
+#     ehlo: mail.example.org      # optional EHLO host name for this address
+stalwart_outbound_ips: []
+stalwart_outbound_strategy_name: outbound-ips
+
 # Web applications Stalwart downloads (zip bundle) and serves under URL prefixes
 # (Application objects, matched by description; `state: absent` destroys one).
 # Stalwart's own interface (/admin, /account) exists by default and is not

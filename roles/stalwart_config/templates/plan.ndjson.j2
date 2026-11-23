@@ -317,7 +317,21 @@ if not address :all :is "from" "${envelope.from}" {
 {%-     set idx.n = idx.n + 1 -%}
 {%-   endfor -%}
 {%- endfor -%}
-{%- set ops.list = ops.list + [{'@type': 'update', 'object': 'MtaOutboundStrategy', 'id': 'singleton', 'value': {'route': {'match': match, 'else': "'mx'"}}}] -%}
+{#- Source addresses: one connection strategy, selected for every delivery. -#}
+{%- set conn_name = stalwart_outbound_strategy_name if stalwart_outbound_ips | length > 0 else 'default' -%}
+{%- if stalwart_outbound_ips | length > 0 -%}
+{%-   set local_ips = {} -%}
+{%-   for o in stalwart_outbound_ips -%}
+{%-     set entry = {'localIp': o.ip} -%}
+{%-     if o.ehlo | default('') | length > 0 -%}{%- set _ = entry.update({'ehloHostname': o.ehlo}) -%}{%- endif -%}
+{%-     set _ = local_ips.update({loop.index0 | string: entry}) -%}
+{%-   endfor -%}
+{%-   set strategy = {'name': stalwart_outbound_strategy_name, 'localIps': local_ips} -%}
+{%-   set ehlos = stalwart_outbound_ips | selectattr('ehlo', 'defined') | map(attribute='ehlo') | list -%}
+{%-   if ehlos | length > 0 -%}{%- set _ = strategy.update({'ehloHostname': ehlos | first}) -%}{%- endif -%}
+{%-   set ops.list = ops.list + [{'@type': 'upsert', 'object': 'MtaConnectionStrategy', 'matchOn': ['name'], 'value': {'conn-' ~ stalwart_outbound_strategy_name: strategy}}] -%}
+{%- endif -%}
+{%- set ops.list = ops.list + [{'@type': 'update', 'object': 'MtaOutboundStrategy', 'id': 'singleton', 'value': {'route': {'match': match, 'else': "'mx'"}, 'connection': {'else': "'" ~ conn_name ~ "'"}}}] -%}
 
 {%- set ops.list = ops.list + stalwart_additional_plan -%}
 {{ ops.list | map('to_json') | join('\n') }}
