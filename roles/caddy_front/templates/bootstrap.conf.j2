@@ -1,0 +1,13 @@
+{% import 'macros.j2' as macros with context %}
+# Managed by Ansible (caddy_front). Used for the first start only: one site, so one certificate
+# job creates the ACME account before the other sites start ordering.
+{{ caddy_bootstrap_host }} {
+    respond "Starting" 503
+{% if caddy_bootstrap_dns | length > 0 %}
+
+    tls {
+{{ macros.render_caddy_dns(caddy_bootstrap_dns, dns_key_map, caddy_dns_field_map) | indent(8, true) }}
+        propagation_delay 30s
+    }
+{% endif %}
+}

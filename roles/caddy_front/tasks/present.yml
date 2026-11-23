@@ -190,6 +190,32 @@
       {%- endfor -%}
       {{ src }}
 
+- name: Check whether Caddy has an ACME account yet
+  ansible.builtin.stat:
+    path: "{{ caddy_storage_dir }}/acme/{{ caddy_issuer_dir }}/users"
+  register: caddy_acme_users
+
+- name: Decide whether Caddy starts with one certificate first
+  ansible.builtin.set_fact:
+    # Jobs that start together on a host without an ACME account each create one and overwrite
+    # one another's key (the CA then rejects every order: "JWS verification error"). So the first
+    # start only serves the Stalwart host name, which creates the account once; the other sites
+    # are loaded after that.
+    caddy_bootstrap_host: >-
+      {{ (caddy_stalwart_host_entry | first).name
+         if caddy_tls_mode != 'internal' and not caddy_acme_users.stat.exists and caddy_stalwart_host_entry | length > 0
+         else '' }}
+    caddy_bootstrap_dns: "{{ (caddy_stalwart_host_entry | first).dns | default('') if caddy_stalwart_host_entry | length > 0 else '' }}"
+
+- name: Write the one-site configuration for the first start
+  ansible.builtin.template:
+    src: bootstrap.conf.j2
+    dest: "{{ caddy_config_dir }}/bootstrap.caddy"
+    owner: root
+    group: root
+    mode: "0644"
+  when: caddy_bootstrap_host | length > 0
+
 - name: Write the Caddyfile
   ansible.builtin.template:
     src: Caddyfile.j2
@@ -197,6 +223,8 @@
     owner: root
     group: root
     mode: "0644"
+  vars:
+    caddy_bootstrap_active: "{{ caddy_bootstrap_host | length > 0 }}"
   notify: Reload Caddy
 
 - name: Remove the site files of absent domains
@@ -326,6 +354,36 @@
     name: caddy
     state: started
     enabled: true
+
+- name: Let the first certificate create the ACME account, then load every site
+  when: caddy_bootstrap_host | length > 0
+  block:
+    - name: Wait for the certificate of the first site
+      ansible.builtin.wait_for:
+        path: "{{ caddy_certs_dir }}/{{ caddy_bootstrap_host }}/{{ caddy_bootstrap_host }}.crt"
+        timeout: "{{ caddy_cert_wait_timeout }}"
+      # A failure is reported with its reason by the wait for all certificates below; the
+      # account exists as soon as the first order started.
+      failed_when: false
+
+    - name: Write the Caddyfile that loads every site
+      ansible.builtin.template:
+        src: Caddyfile.j2
+        dest: "{{ caddy_config_dir }}/Caddyfile"
+        owner: root
+        group: root
+        mode: "0644"
+      vars:
+        caddy_bootstrap_active: false
+      notify: Reload Caddy
+
+    - name: Remove the one-site configuration
+      ansible.builtin.file:
+        path: "{{ caddy_config_dir }}/bootstrap.caddy"
+        state: absent
+
+    - name: Load every site
+      ansible.builtin.meta: flush_handlers
 
 - name: Check which certificates Stalwart already has
   ansible.builtin.stat:

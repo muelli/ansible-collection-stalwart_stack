@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- caddy_front: on a host without an ACME account, Caddy first starts with only the Stalwart host name, so
+  one certificate job creates the account; the other sites load once that certificate (or its failure)
+  is in. Before, parallel jobs overwrote each other's account key and Let's Encrypt answered every order with
+  "JWS verification error". The wait for certificates now has one shared deadline instead of one per name, stops
+  early on that error, and sets a mismatched account aside (restarting Caddy) so a rerun registers a new one.
+
 ## 0.2.0
 
 - `certificate: acme` on a `stalwart_domains` entry lets Stalwart order the certificates of that domain itself

@@ -15,4 +15,8 @@
 {% endif %}
 }
 
+{% if caddy_bootstrap_active | default(false) | bool %}
+import {{ caddy_config_dir }}/bootstrap.caddy
+{% else %}
 import {{ caddy_conf_dir }}/*.conf
+{% endif %}
