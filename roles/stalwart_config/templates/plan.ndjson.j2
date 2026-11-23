@@ -113,6 +113,16 @@
           'subjectAlternativeNames': {stalwart_hostname: true}}}}] -%}
 {%- endif -%}
 
+{#- Further names for clients (stalwart_hostnames): one certificate each, like the host name. -#}
+{%- for h in stalwart_hostnames | default([]) | unique if h | length > 0 and h not in domain_names and h != stalwart_hostname | default('') -%}
+{%-   set ops.list = ops.list + [{
+        '@type': 'upsert', 'object': 'Certificate', 'matchOn': ['subjectAlternativeNames'],
+        'value': {('certificate-' ~ (h | replace('.', '-'))): {
+          'certificate': {'@type': 'File', 'filePath': stalwart_certs_dir ~ '/' ~ h ~ '.crt'},
+          'privateKey': {'@type': 'File', 'filePath': stalwart_certs_dir ~ '/' ~ h ~ '.key'},
+          'subjectAlternativeNames': {h: true}}}}] -%}
+{%- endfor -%}
+
 {#- Stage 4: domains -#}
 {%- for domain in stalwart_domains if domain.state == 'absent' -%}
 {%-   set ops.list = ops.list + [{'@type': 'destroy', 'object': 'Domain', 'value': {'name': domain.name}}] -%}

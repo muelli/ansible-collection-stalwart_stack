@@ -50,6 +50,17 @@
   ansible.builtin.meta: end_role
   when: stalwart_check_mail_only | bool
 
+- name: List the further host names whose certificate the plan references
+  ansible.builtin.set_fact:
+    # stalwart_hostnames without the mail domains and the main host name (caddy_front treats them alike).
+    stalwart_extra_cert_entries: >-
+      {%- set present = stalwart_domains | selectattr('state', 'equalto', 'present') | map(attribute='name') | list -%}
+      {%- set out = [] -%}
+      {%- for h in stalwart_hostnames | default([]) | unique if h | length > 0 and h not in present and h != stalwart_hostname -%}
+      {%- set _ = out.append({'name': h}) -%}
+      {%- endfor -%}
+      {{ out }}
+
 - name: Check that every certificate the plan references exists
   ansible.builtin.stat:
     path: "{{ stalwart_certs_dir }}/{{ item.name }}.{{ ext }}"
@@ -58,7 +69,8 @@
        + stalwart_domains | selectattr('state', 'equalto', 'present') | selectattr('certificate', 'defined') | rejectattr('certificate', 'equalto', 'acme') | list
        + ([{'name': stalwart_hostname}]
           if stalwart_hostname not in (stalwart_domains | selectattr('state', 'equalto', 'present') | map(attribute='name') | list)
-             and not stalwart_acme_hostname_covered | bool else []) }}
+             and not stalwart_acme_hostname_covered | bool else [])
+       + stalwart_extra_cert_entries }}
   loop_control:
     label: "{{ item.name }}"
   vars:

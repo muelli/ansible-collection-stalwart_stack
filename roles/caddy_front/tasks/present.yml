@@ -128,6 +128,26 @@
       {%- endif -%}
       {{ out }}
 
+- name: Work out the entries for the extra host names of the Stalwart server
+  ansible.builtin.set_fact:
+    # stalwart_hostnames: more names for clients to connect to (SMTP, IMAP, ...). Like stalwart_hostname
+    # they are no mail domains: a site that forwards to Stalwart and a certificate synced to Stalwart,
+    # always ordered by Caddy. Names that are mail domains themselves, or equal stalwart_hostname,
+    # are skipped.
+    caddy_stalwart_extra_host_entries: >-
+      {%- set present = stalwart_domains | selectattr('state', 'equalto', 'present') | map(attribute='name') | list -%}
+      {%- set out = [] -%}
+      {%- for h in stalwart_hostnames | default([]) | unique if h | length > 0 and h not in present and h != stalwart_hostname | default('') -%}
+      {%-   set best = namespace(len=0, dns=none) -%}
+      {%-   for p in stalwart_domains if p.state == 'present' and p.dns is defined -%}
+      {%-     for s in [p.name] + ([p.zone_origin] if p.zone_origin is defined else []) if h.endswith('.' ~ s) -%}
+      {%-       if s | length > best.len -%}{%- set best.len = s | length -%}{%- set best.dns = p.dns -%}{%- endif -%}
+      {%-     endfor -%}
+      {%-   endfor -%}
+      {%-   set _ = out.append({'name': h, 'state': 'present', 'host_only': true} | combine({'dns': best.dns} if best.dns is not none else {})) -%}
+      {%- endfor -%}
+      {{ out }}
+
 - name: Work out the names Caddy serves for Stalwart
   ansible.builtin.set_fact:
     # Domains with `certificate: acme` are left out: Stalwart orders their certificates itself, so Caddy
@@ -137,7 +157,7 @@
       {%- for d in stalwart_domains if d.certificate | default('caddy') != 'acme' -%}
       {%- set _ = out.append(d) -%}
       {%- endfor -%}
-      {{ out + caddy_stalwart_host_entry }}
+      {{ out + caddy_stalwart_host_entry + caddy_stalwart_extra_host_entries }}
 
 - name: Work out which Stalwart names get a site that forwards to Stalwart
   ansible.builtin.set_fact:

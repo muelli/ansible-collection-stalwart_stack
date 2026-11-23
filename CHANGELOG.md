@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `stalwart_hostnames`: further host names (for example `mail`, `smtp` and `imap` below several domains, built as
+  a cross product with Jinja in the inventory) that clients can connect to. Like `stalwart_hostname` they are no
+  mail domains and not in MX or SRV records: each gets a Caddy site, a certificate ordered by Caddy and a Certificate
+  object in Stalwart.
+
 - caddy_front: the DNS provider of a user instance host, the Bulwark host or the Stalwart host name is also taken from
   the `zone_origin` of a `stalwart_domains` entry, not only from a domain the name lies below, so a name elsewhere in
   that zone gets a DNS-01 certificate instead of falling back to HTTP-01.

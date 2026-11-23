@@ -9,6 +9,9 @@
 # one of the wildcard of the mail domain it lies below, or its own.
 # stalwart_hostname: mail.example.org
 
+# More names clients may connect to (see caddy_front): each gets a Certificate object for the mail ports.
+stalwart_hostnames: []
+
 # Domain that SystemSettings.defaultDomainId points to. Defaults to the
 # first present entry of stalwart_domains.
 stalwart_default_domain: "{{ (stalwart_domains | selectattr('state', 'equalto', 'present') | map(attribute='name') | list | first) | default('') }}"
