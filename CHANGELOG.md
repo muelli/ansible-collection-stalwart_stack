@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- caddy_front: the DNS provider of a user instance host, the Bulwark host or the Stalwart host name is also taken from
+  the `zone_origin` of a `stalwart_domains` entry, not only from a domain the name lies below, so a name elsewhere in
+  that zone gets a DNS-01 certificate instead of falling back to HTTP-01.
+
 - caddy_front: the play also waits for the certificate of the Bulwark host name (when caddy_front generates its
   site), so a DNS or ACME failure for it is reported with its reason instead of showing up later in the journal.
   A Bulwark host directly below a wildcard domain is now served by that wildcard certificate, like the

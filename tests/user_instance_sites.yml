@@ -8,9 +8,11 @@
     stalwart_domains:
       - { name: test.example.org, state: present, dns: spaceship }
       - { name: a.test.example.org, state: present, dns: other }
+      # Names elsewhere in the zone of an entry use its provider, too.
+      - { name: mail.zoned.example, state: present, dns: zoneprov, zone_origin: zoned.example }
     caddy_user_instances:
       - name: muelli
-        hosts: [muelli.test.example.org, www.muelli.test.example.org, x.a.test.example.org, other.net, bare.invalid]
+        hosts: [muelli.test.example.org, www.muelli.test.example.org, x.a.test.example.org, other.net, bare.invalid, web.zoned.example]
         sites:
           - { name: web, hosts: [muelli.test.example.org] }
       - { name: gone, state: absent, hosts: [gone.test.example.org] }
@@ -21,6 +23,7 @@
       www.muelli.test.example.org: { state: present, user: muelli, dns: spaceship }
       x.a.test.example.org: { state: present, user: muelli, dns: other }
       other.net: { state: present, user: muelli }
+      web.zoned.example: { state: present, user: muelli, dns: zoneprov }
       gone.test.example.org: { state: absent, user: gone, dns: spaceship }
   tasks:
     - name: Derive with nothing listed in caddy_domains

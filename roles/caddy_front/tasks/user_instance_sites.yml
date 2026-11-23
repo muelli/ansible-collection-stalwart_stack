@@ -16,8 +16,10 @@
       {%- if h not in seen.names and not h.endswith('.invalid') -%}
       {%- set best = namespace(len=0, dns=none) -%}
       {%- if best.dns is none -%}
-      {%- for p in stalwart_domains if p.state | default('present') == 'present' and p.dns is defined and h.endswith('.' ~ p.name) -%}
-      {%- if p.name | length > best.len -%}{%- set best.len = p.name | length -%}{%- set best.dns = p.dns -%}{%- endif -%}
+      {%- for p in stalwart_domains if p.state | default('present') == 'present' and p.dns is defined -%}
+      {%- for s in [p.name] + ([p.zone_origin] if p.zone_origin is defined else []) if h.endswith('.' ~ s) -%}
+      {%- if s | length > best.len -%}{%- set best.len = s | length -%}{%- set best.dns = p.dns -%}{%- endif -%}
+      {%- endfor -%}
       {%- endfor -%}
       {%- endif -%}
       {%- set entry = {'name': h, 'state': ustate, 'user': uname} -%}
@@ -41,8 +43,10 @@
       {%- set out = caddy_all_domains | list -%}
       {%- if bulwark_hostname not in (caddy_all_domains | map(attribute='name') | list) -%}
       {%- set best = namespace(len=0, dns=none) -%}
-      {%- for p in stalwart_domains if p.state | default('present') == 'present' and p.dns is defined and bulwark_hostname.endswith('.' ~ p.name) -%}
-      {%- if p.name | length > best.len -%}{%- set best.len = p.name | length -%}{%- set best.dns = p.dns -%}{%- endif -%}
+      {%- for p in stalwart_domains if p.state | default('present') == 'present' and p.dns is defined -%}
+      {%- for s in [p.name] + ([p.zone_origin] if p.zone_origin is defined else []) if bulwark_hostname.endswith('.' ~ s) -%}
+      {%- if s | length > best.len -%}{%- set best.len = s | length -%}{%- set best.dns = p.dns -%}{%- endif -%}
+      {%- endfor -%}
       {%- endfor -%}
       {%- set entry = {'name': bulwark_hostname, 'state': 'present' if bulwark_enabled | default(false) | bool else 'absent', 'directive': caddy_bulwark_directive} -%}
       {%- if best.dns is not none -%}{%- set _ = entry.update({'dns': best.dns}) -%}{%- endif -%}

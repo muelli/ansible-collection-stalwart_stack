@@ -119,8 +119,10 @@
       {%- endfor -%}
       {%- if stalwart_hostname | default('') | length > 0 and stalwart_hostname not in present and not acme.covered -%}
       {%-   set best = namespace(len=0, dns=none) -%}
-      {%-   for p in stalwart_domains if p.state == 'present' and p.dns is defined and stalwart_hostname.endswith('.' ~ p.name) -%}
-      {%-     if p.name | length > best.len -%}{%- set best.len = p.name | length -%}{%- set best.dns = p.dns -%}{%- endif -%}
+      {%-   for p in stalwart_domains if p.state == 'present' and p.dns is defined -%}
+      {%-     for s in [p.name] + ([p.zone_origin] if p.zone_origin is defined else []) if stalwart_hostname.endswith('.' ~ s) -%}
+      {%-       if s | length > best.len -%}{%- set best.len = s | length -%}{%- set best.dns = p.dns -%}{%- endif -%}
+      {%-     endfor -%}
       {%-   endfor -%}
       {%-   set _ = out.append({'name': stalwart_hostname, 'state': 'present', 'host_only': true} | combine({'dns': best.dns} if best.dns is not none else {})) -%}
       {%- endif -%}
