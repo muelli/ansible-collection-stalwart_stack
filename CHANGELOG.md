@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- stalwart_install: Stalwart 1.2.0 (stalwart-cli stays at 2.0.0). Upgrade note from its release: default roles created
+  by an earlier version lack the new permissions (mail rules, junk lists, calendar settings, Exchange); start the server
+  once with `STALWART_UPDATE_ROLE_PERMISSIONS=true` or add them with the recovery administrator.
+
 - `stalwart_hostnames`: further host names (for example `mail`, `smtp` and `imap` below several domains, built as
   a cross product with Jinja in the inventory) that clients can connect to. Like `stalwart_hostname` they are no
   mail domains and not in MX or SRV records: each gets a Caddy site, a certificate ordered by Caddy and a Certificate
