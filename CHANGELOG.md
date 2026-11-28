@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- stalwart_install: Stalwart 1.2.1 (checksums for x86_64 and aarch64), a bugfix release with three security fixes; no
+  new upgrade step. bulwark: Bulwark 1.22.0 is the new default.
+
 - stalwart_install: Stalwart 1.2.0 (stalwart-cli stays at 2.0.0). Upgrade note from its release: default roles created
   by an earlier version lack the new permissions (mail rules, junk lists, calendar settings, Exchange); start the server
   once with `STALWART_UPDATE_ROLE_PERMISSIONS=true` or add them with the recovery administrator.

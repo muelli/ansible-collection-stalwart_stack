@@ -3,10 +3,13 @@
 # together. The sha256 sums below are the digests GitHub publishes for the
 # release assets; an unlisted version fails unless you provide
 # stalwart_checksum / stalwart_cli_checksum yourself.
-stalwart_version: "1.2.0"
+stalwart_version: "1.2.1"
 stalwart_cli_version: "2.0.0"
 
 stalwart_checksums:
+  "1.2.1":
+    x86_64: "sha256:0fbe01f0baa307c3effec623a11597ac7881ab1ec06ec9525fff252e5223ea3e"
+    aarch64: "sha256:40b6b38bacd54d3f9009446fcf42a660b84d6b5bc14b742232f3701f5a7eae60"
   "1.2.0":
     x86_64: "sha256:ee79b1552acc3c89e4354405c7a716874826e4db7537a4b32c7b1677e08688c8"
     aarch64: "sha256:51729601c4e3957045ec2abb556f58b418df152923065d96d13324cee5f6dd02"

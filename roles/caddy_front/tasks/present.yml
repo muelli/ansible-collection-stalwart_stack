@@ -439,7 +439,8 @@
   block:
     # One shared deadline for all names (not one timeout per name), and an early exit when the
     # ACME server rejects the account ("JWS verification"): that does not heal by waiting.
-    - name: Wait for the certificate files
+    # pipefail would make `grep -q` closing the pipe look like a failure, so the pipe is deliberate.
+    - name: Wait for the certificate files  # noqa: risky-shell-pipe
       ansible.builtin.shell:
         executable: /bin/bash
         cmd: |
