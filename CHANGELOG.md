@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- caddy_user_instances: an entry of `hosts` is a string or a dict `{name, state}`; an absent host removes its front site
+  without removing the instance. The instance and its sites only see the present hosts.
+
 - stalwart_install: Stalwart 1.2.1 (checksums for x86_64 and aarch64), a bugfix release with three security fixes; no
   new upgrade step. bulwark: Bulwark 1.22.0 is the new default.
 

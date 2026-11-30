@@ -12,7 +12,8 @@
       - { name: mail.zoned.example, state: present, dns: zoneprov, zone_origin: zoned.example }
     caddy_user_instances:
       - name: muelli
-        hosts: [muelli.test.example.org, www.muelli.test.example.org, x.a.test.example.org, other.net, bare.invalid, web.zoned.example]
+        hosts: [muelli.test.example.org, www.muelli.test.example.org, x.a.test.example.org, other.net, bare.invalid, web.zoned.example,
+                { name: dict.test.example.org }, { name: old.test.example.org, state: absent }]
         sites:
           - { name: web, hosts: [muelli.test.example.org] }
       - { name: gone, state: absent, hosts: [gone.test.example.org] }
@@ -24,6 +25,8 @@
       x.a.test.example.org: { state: present, user: muelli, dns: other }
       other.net: { state: present, user: muelli }
       web.zoned.example: { state: present, user: muelli, dns: zoneprov }
+      dict.test.example.org: { state: present, user: muelli, dns: spaceship }
+      old.test.example.org: { state: absent, user: muelli, dns: spaceship }
       gone.test.example.org: { state: absent, user: gone, dns: spaceship }
   tasks:
     - name: Derive with nothing listed in caddy_domains
@@ -68,3 +71,16 @@
           - (caddy_all_domains | selectattr('name', 'equalto', 'muelli.test.example.org') | list) | length == 1
           - (caddy_all_domains | selectattr('name', 'equalto', 'muelli.test.example.org') | first).directive == 'respond "x"'
           - (caddy_all_domains | selectattr('name', 'equalto', 'muelli.test.example.org') | first).user is not defined
+
+    - name: A host that is a dict is a name like any other, an absent one does not count as present
+      ansible.builtin.include_tasks: ../roles/caddy_user_instances/tasks/resolve.yml
+      vars:
+        caddy_user_item: "{{ caddy_user_instances | first }}"
+
+    - name: The instance only lists its present hosts, and the sites default to them
+      ansible.builtin.assert:
+        that:
+          - "'dict.test.example.org' in _caddy_user_hosts"
+          - "'old.test.example.org' not in _caddy_user_hosts"
+          - (_caddy_user_hosts | length) == 7
+          - (_caddy_user_sites | first).hosts == ['muelli.test.example.org']

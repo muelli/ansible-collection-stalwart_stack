@@ -1,0 +1,26 @@
+---
+# Settings of one account (caddy_user_item): its name, the hosts that are present and the sites.
+- name: "Resolve the instance settings ({{ _caddy_user }})"
+  ansible.builtin.set_fact:
+    _caddy_user: "{{ caddy_user_item.name | default(caddy_user_item) }}"
+    # What the root Caddy forwards to this account (caddy_front reads the same list).
+    # A host is a string or a dict with `name` and `state`; only present ones count here.
+    _caddy_user_hosts: >-
+      {%- set r = [] -%}
+      {%- for h in caddy_user_item.hosts | default([]) -%}
+      {%- if h is not mapping -%}{%- set _ = r.append(h) -%}
+      {%- elif h.state | default('present') == 'present' -%}{%- set _ = r.append(h.name) -%}{%- endif -%}
+      {%- endfor -%}
+      {{ r }}
+
+- name: "Resolve the sites of the instance ({{ _caddy_user }})"
+  ansible.builtin.set_fact:
+    # Every site gets a name (the file conf.d/<name>.conf), a state and, unless it
+    # lists its own, all the (present) hosts of the instance.
+    _caddy_user_sites: >-
+      {%- set r = [] -%}
+      {%- for s in caddy_user_item.sites | default([]) -%}
+      {%- set n = s.name | default(((s.hosts | default(_caddy_user_hosts | default(['site']))) | first) | regex_replace('[^A-Za-z0-9._-]', '_')) -%}
+      {%- set _ = r.append(s | combine({'name': n, 'state': s.state | default('present'), 'hosts': s.hosts | default(_caddy_user_hosts)})) -%}
+      {%- endfor -%}
+      {{ r }}

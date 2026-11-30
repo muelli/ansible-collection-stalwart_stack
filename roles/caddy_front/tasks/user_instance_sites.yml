@@ -1,7 +1,8 @@
 ---
 - name: Add the hosts of the user Caddy instances as sites
   ansible.builtin.set_fact:
-    # Every name in caddy_user_instances[].hosts becomes a site that forwards
+    # Every name in caddy_user_instances[].hosts (a string, or a dict with `name`
+    # and `state`: an absent host removes its front site) becomes a site that forwards
     # everything to that user's socket; what the account does with it is up to
     # the account. A caddy_domains entry of the same name wins and is used as
     # written (set `dns:` there). The DNS provider is that of the longest Stalwart
@@ -12,7 +13,9 @@
       {%- for inst in caddy_user_instances | default([]) -%}
       {%- set uname = inst.name | default(inst) -%}
       {%- set ustate = inst.state | default(caddy_user_instances_state | default('present')) -%}
-      {%- for h in inst.hosts | default([]) -%}
+      {%- for hentry in inst.hosts | default([]) -%}
+      {%- set h = hentry.name if hentry is mapping else hentry -%}
+      {%- set hstate = hentry.state | default(ustate) if hentry is mapping and ustate != 'absent' else ustate -%}
       {%- if h not in seen.names and not h.endswith('.invalid') -%}
       {%- set best = namespace(len=0, dns=none) -%}
       {%- if best.dns is none -%}
@@ -22,7 +25,7 @@
       {%- endfor -%}
       {%- endfor -%}
       {%- endif -%}
-      {%- set entry = {'name': h, 'state': ustate, 'user': uname} -%}
+      {%- set entry = {'name': h, 'state': hstate, 'user': uname} -%}
       {%- if best.dns is not none -%}{%- set _ = entry.update({'dns': best.dns}) -%}{%- endif -%}
       {%- set _ = out.append(entry) -%}
       {%- set seen.names = seen.names + [h] -%}
