@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- stalwart_install: Stalwart 1.2.2 (checksums for x86_64 and aarch64; <https://github.com/stalwartlabs/stalwart/releases/tag/v1.2.2>).
+
+- stalwart_install: stalwart-cli 2.0.1 (checksums for x86_64 and aarch64; <https://github.com/stalwartlabs/cli/releases/tag/v2.0.1>).
+
+- stalwart_install: Vandelay 2.0.0 (checksums for x86_64 and aarch64; <https://github.com/stalwartlabs/vandelay/releases/tag/v2.0.0>).
+
+- bulwark: Bulwark 1.22.1 (the new default; <https://github.com/bulwarkmail/webmail/releases/tag/1.22.1>).
+
 - stalwart_hostnames: an entry is a host name or a map `{name, state}` (caddy_front, stalwart_config). An absent name
   loses its Caddy site file and gets no certificate object in the plan; a name that is also listed as present stays.
   Keys other than `name` and `state` (for example `dns`) are ignored.
