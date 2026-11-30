@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Look for newer upstream releases and move the defaults of the roles to them.
+
+    scripts/update-versions              # report and change the defaults
+    scripts/update-versions --check      # report only, change nothing
+    scripts/update-versions --only stalwart,bulwark
+    scripts/update-versions --no-changelog
+
+What it follows (the latest release that is neither a draft nor a pre-release):
+
+    stalwart   stalwartlabs/stalwart  roles/stalwart_install   stalwart_version + stalwart_checksums
+    cli        stalwartlabs/cli       roles/stalwart_install   stalwart_cli_version + stalwart_cli_checksums
+    vandelay   stalwartlabs/vandelay  roles/stalwart_install   stalwart_vandelay_version + stalwart_vandelay_checksums
+    bulwark    bulwarkmail/webmail    roles/bulwark            bulwark_version
+
+For the first three the sha256 sums are the digests GitHub publishes for the release assets,
+written into the checksum tables (newest first; older versions stay). The default in
+meta/argument_specs.yml follows. A line goes under "Unreleased" in CHANGELOG.md. Nothing is
+committed, and a version is only ever raised. Read the release notes (the URLs are printed)
+before you deploy: a release may need an upgrade step.
+
+Talks to GitHub with `gh api` when gh is installed (authenticated, no rate limit worries), else
+with urllib (set GITHUB_TOKEN to avoid the anonymous rate limit). Needs only python3.
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import urllib.request
+
+ARCHS = ("x86_64", "aarch64")
+
+# key: (repo, role, version variable, checksum variable or None, asset name template or None)
+COMPONENTS = {
+    "stalwart": ("stalwartlabs/stalwart", "stalwart_install", "stalwart_version", "stalwart_checksums",
+                 "stalwart-{arch}-unknown-linux-gnu.tar.gz"),
+    "cli": ("stalwartlabs/cli", "stalwart_install", "stalwart_cli_version", "stalwart_cli_checksums",
+            "stalwart-cli-{arch}-unknown-linux-gnu.tar.xz"),
+    "vandelay": ("stalwartlabs/vandelay", "stalwart_install", "stalwart_vandelay_version",
+                 "stalwart_vandelay_checksums", "vandelay-{arch}-unknown-linux-gnu.tar.gz"),
+    "bulwark": ("bulwarkmail/webmail", "bulwark", "bulwark_version", None, None),
+}
+LABEL = {"stalwart": "Stalwart", "cli": "stalwart-cli", "vandelay": "Vandelay", "bulwark": "Bulwark"}
+
+
+def api(path):
+    if shutil.which("gh"):
+        out = subprocess.run(["gh", "api", "-X", "GET", path], capture_output=True, text=True)
+        if out.returncode != 0:
+            raise SystemExit("gh api %s failed: %s" % (path, out.stderr.strip()))
+        return json.loads(out.stdout)
+    req = urllib.request.Request("https://api.github.com/" + path.lstrip("/"),
+                                 headers={"Accept": "application/vnd.github+json", "User-Agent": "update-versions"})
+    if os.environ.get("GITHUB_TOKEN"):
+        req.add_header("Authorization", "Bearer " + os.environ["GITHUB_TOKEN"])
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.load(r)
+    except Exception as e:  # noqa: BLE001
+        raise SystemExit("GitHub request %s failed: %s" % (path, e))
+
+
+def vkey(v):
+    return tuple(int(x) for x in re.findall(r"\d+", v))
+
+
+def read(path):
+    with open(path) as f:
+        return f.read()
+
+
+def write(path, text):
+    with open(path, "w") as f:
+        f.write(text)
+
+
+def current(root, role, var):
+    m = re.search(r'^%s: "([^"]+)"' % re.escape(var), read(f"{root}/roles/{role}/defaults/main.yml"), re.M)
+    if not m:
+        raise SystemExit("%s not found in roles/%s/defaults/main.yml" % (var, role))
+    return m.group(1)
+
+
+def latest(repo, template):
+    rel = api(f"repos/{repo}/releases/latest")  # never a draft or a pre-release
+    version = rel["tag_name"].lstrip("v")
+    sums = {}
+    if template:
+        assets = {a["name"]: a for a in rel["assets"]}
+        for arch in ARCHS:
+            name = template.format(arch=arch)
+            digest = (assets.get(name) or {}).get("digest")
+            if not digest or not digest.startswith("sha256:"):
+                raise SystemExit("%s %s: no sha256 digest for the asset %s" % (repo, version, name))
+            sums[arch] = digest
+    return version, sums, rel["html_url"]
+
+
+def set_default(root, role, var, version):
+    p = f"{root}/roles/{role}/defaults/main.yml"
+    new, n = re.subn(r'^(%s: ")[^"]+(")' % re.escape(var), r"\g<1>%s\2" % version, read(p), flags=re.M)
+    assert n == 1, (p, var)
+    write(p, new)
+    p = f"{root}/roles/{role}/meta/argument_specs.yml"
+    new, n = re.subn(r'(%s: \{type: str, default: ")[^"]+(")' % re.escape(var), r"\g<1>%s\2" % version,
+                     read(p))
+    assert n == 1, (p, var)
+    write(p, new)
+
+
+def add_checksums(root, role, table, version, sums):
+    p = f"{root}/roles/{role}/defaults/main.yml"
+    text = read(p)
+    head = table + ":\n"
+    assert text.count(head) == 1, (p, table)
+    if '  "%s":\n' % version in text[text.index(head):].split("\n\n", 1)[0]:
+        return
+    block = '  "%s":\n' % version + "".join('    %s: "%s"\n' % (a, sums[a]) for a in ARCHS)
+    write(p, text.replace(head, head + block))
+
+
+def changelog(root, lines):
+    p = f"{root}/CHANGELOG.md"
+    text = read(p)
+    marker = "## Unreleased\n\n"
+    if marker not in text:
+        raise SystemExit("CHANGELOG.md has no '## Unreleased' heading")
+    write(p, text.replace(marker, marker + "".join(l + "\n\n" for l in lines), 1))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--check", action="store_true", help="report only, change nothing")
+    ap.add_argument("--only", help="comma separated: " + ",".join(COMPONENTS))
+    ap.add_argument("--no-changelog", action="store_true")
+    ap.add_argument("--root", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                    help="repository to change (default: the one this script is in)")
+    args = ap.parse_args()
+    keys = args.only.split(",") if args.only else list(COMPONENTS)
+    for k in keys:
+        if k not in COMPONENTS:
+            ap.error("unknown component %s (known: %s)" % (k, ", ".join(COMPONENTS)))
+
+    entries, urls, changed = [], [], []
+    for k in keys:
+        repo, role, var, table, template = COMPONENTS[k]
+        cur = current(args.root, role, var)
+        new, sums, url = latest(repo, template)
+        if vkey(new) > vkey(cur):
+            state = "%s -> %s" % (cur, new)
+            changed.append((k, role, var, table, new, sums, url))
+        elif vkey(new) == vkey(cur):
+            state = "%s (current)" % cur
+        else:
+            state = "%s is newer than the latest release %s, left alone" % (cur, new)
+        print("%-9s %-24s %s" % (k, repo, state))
+        urls.append((k, url))
+
+    if not changed:
+        print("Nothing to update.")
+        return 0
+    if args.check:
+        print("\nRelease notes:")
+        for k, _, _, _, new, _, url in changed:
+            print("  %s %s: %s" % (LABEL[k], new, url))
+        print("\n--check: nothing changed.")
+        return 0
+
+    log = []
+    for k, role, var, table, new, sums, url in changed:
+        set_default(args.root, role, var, new)
+        if table:
+            add_checksums(args.root, role, table, new, sums)
+        log.append("- %s: %s %s (%s; <%s>)." % (role, LABEL[k], new,
+                   "checksums for x86_64 and aarch64" if table else "the new default", url))
+    if not args.no_changelog:
+        changelog(args.root, log)
+
+    print("\nChanged. Read the release notes before you deploy:")
+    for k, _, _, _, new, _, url in changed:
+        print("  %s %s: %s" % (LABEL[k], new, url))
+    if any(c[0] in ("stalwart", "cli") for c in changed):
+        print("\nThe server and stalwart-cli have to match; the roles upgrade them together.")
+    print("Nothing is committed: git diff, tests/run.sh, then commit.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
