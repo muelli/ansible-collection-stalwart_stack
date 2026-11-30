@@ -130,14 +130,18 @@
 
 - name: Work out the entries for the extra host names of the Stalwart server
   ansible.builtin.set_fact:
-    # stalwart_hostnames: more names for clients to connect to (SMTP, IMAP, ...). Like stalwart_hostname
-    # they are no mail domains: a site that forwards to Stalwart and a certificate synced to Stalwart,
-    # always ordered by Caddy. Names that are mail domains themselves, or equal stalwart_hostname,
-    # are skipped.
+    # stalwart_hostnames: more names for clients to connect to (SMTP, IMAP, ...). Each is a string, or a
+    # map with `name` and `state` (present, the default, or absent). Like stalwart_hostname they are
+    # no mail domains: a site that forwards to Stalwart and a certificate synced to Stalwart, always
+    # ordered by Caddy. Names that are mail domains themselves, or equal stalwart_hostname, are
+    # skipped. An absent name loses its site file (caddy_stalwart_extra_host_absent), unless the
+    # list also has it as present.
     caddy_stalwart_extra_host_entries: >-
       {%- set present = stalwart_domains | selectattr('state', 'equalto', 'present') | map(attribute='name') | list -%}
       {%- set out = [] -%}
-      {%- for h in stalwart_hostnames | default([]) | unique if h | length > 0 and h not in present and h != stalwart_hostname | default('') -%}
+      {%- for e in stalwart_hostnames | default([]) -%}
+      {%- set h = e.name if e is mapping else e -%}
+      {%- if (e.state | default('present') if e is mapping else 'present') == 'present' and h | length > 0 and h not in present and h != stalwart_hostname | default('') and h not in out | map(attribute='name') -%}
       {%-   set best = namespace(len=0, dns=none) -%}
       {%-   for p in stalwart_domains if p.state == 'present' and p.dns is defined -%}
       {%-     for s in [p.name] + ([p.zone_origin] if p.zone_origin is defined else []) if h.endswith('.' ~ s) -%}
@@ -145,6 +149,18 @@
       {%-     endfor -%}
       {%-   endfor -%}
       {%-   set _ = out.append({'name': h, 'state': 'present', 'host_only': true} | combine({'dns': best.dns} if best.dns is not none else {})) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ out }}
+
+- name: Work out the extra host names of the Stalwart server that are to be removed
+  ansible.builtin.set_fact:
+    caddy_stalwart_extra_host_absent: >-
+      {%- set keep = stalwart_domains | selectattr('state', 'equalto', 'present') | map(attribute='name') | list
+                     + [stalwart_hostname | default('')] + caddy_stalwart_extra_host_entries | map(attribute='name') | list -%}
+      {%- set out = [] -%}
+      {%- for e in stalwart_hostnames | default([]) if e is mapping and e.state | default('present') == 'absent' and e.name | length > 0 and e.name not in keep -%}
+      {%- set _ = out.append({'name': e.name, 'state': 'absent'}) -%}
       {%- endfor -%}
       {{ out }}
 
@@ -263,7 +279,7 @@
   ansible.builtin.file:
     path: "{{ caddy_conf_dir }}/{{ item.name }}.conf"
     state: absent
-  loop: "{{ stalwart_domains + caddy_stalwart_subdomain_sites + caddy_all_domains }}"
+  loop: "{{ stalwart_domains + caddy_stalwart_subdomain_sites + caddy_all_domains + caddy_stalwart_extra_host_absent }}"
   loop_control:
     label: "{{ item.name }}"
   when: item.state | default('present') == 'absent'

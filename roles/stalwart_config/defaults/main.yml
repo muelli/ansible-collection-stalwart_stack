@@ -10,6 +10,8 @@
 # stalwart_hostname: mail.example.org
 
 # More names clients may connect to (see caddy_front): each gets a Certificate object for the mail ports.
+# A list of host names (plain strings), e.g. [mail.example.org, imap.example.org]; an entry may also
+# be a map {name: ..., state: present|absent}.
 stalwart_hostnames: []
 
 # Domain that SystemSettings.defaultDomainId points to. Defaults to the

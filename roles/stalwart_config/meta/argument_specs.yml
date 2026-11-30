@@ -5,7 +5,7 @@ argument_specs:
     description: Needs stalwart_install on the same host. Every variable also has a comment in defaults/main.yml.
     options:
       stalwart_hostname: {type: str, description: "defaultHostname of the server; MX and SRV records point at it. Needs no stalwart_domains entry."}
-      stalwart_hostnames: {type: list, elements: str, default: [], description: "More names clients connect to; each gets the certificate caddy_front orders and syncs. No mail domains."}
+      stalwart_hostnames: {type: list, elements: raw, default: [], description: "Each entry is a host name, or a map {name, state: present|absent}. More names clients connect to; each gets the certificate caddy_front orders and syncs. No mail domains."}
       stalwart_default_domain: {type: str, description: "Domain of SystemSettings.defaultDomainId; defaults to the first present domain."}
       stalwart_domains:
         type: list

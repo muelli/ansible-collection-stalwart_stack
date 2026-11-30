@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- stalwart_hostnames: an entry is a host name or a map `{name, state}` (caddy_front, stalwart_config). An absent name
+  loses its Caddy site file and gets no certificate object in the plan; a name that is also listed as present stays.
+  Keys other than `name` and `state` (for example `dns`) are ignored.
+
 - caddy_user_instances: an entry of `hosts` is a string or a dict `{name, state}`; an absent host removes its front site
   without removing the instance. The instance and its sites only see the present hosts.
 

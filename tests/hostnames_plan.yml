@@ -13,7 +13,8 @@
       ansible.builtin.set_fact:
         stalwart_hostname: mail.example.org
         stalwart_domains: [{name: example.org, state: present}]
-        stalwart_hostnames: "{{ ['mail', 'imap'] | product(['example.org', 'example.net']) | map('join', '.') | list }}"
+        # Entries are strings or maps; an absent one gets no certificate.
+        stalwart_hostnames: "{{ (['mail', 'imap'] | product(['example.org', 'example.net']) | map('join', '.') | list) + ['web.example.net', {'name': 'dict.example.net'}, {'name': 'old.example.net', 'state': 'absent'}] }}"
     - name: Render
       ansible.builtin.set_fact:
         ops: >-
@@ -31,5 +32,8 @@
           - "'imap.example.org' in sans"
           - sans | select('equalto', 'mail.example.org') | list | length == 1
           - sans | select('equalto', 'example.org') | list | length == 1
-          - sans | length == 5
+          - "'web.example.net' in sans"
+          - "'dict.example.net' in sans"
+          - "'old.example.net' not in sans"
+          - sans | length == 7
         quiet: true

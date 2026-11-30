@@ -93,6 +93,9 @@ stalwart_domains: []
 # stalwart_domains entry whose name or zone_origin it lies below, else HTTP-01) and a copy of it for
 # Stalwart. Build a cross product in the inventory with Jinja, for example
 #   stalwart_hostnames: "{{ ['mail', 'imap'] | product(['example.org', 'example.net']) | map('join', '.') | list }}"
+# Each entry is a host name (string), or a map {name: ..., state: present|absent}; an absent name
+# loses its site file again.
+#   stalwart_hostnames: [imap.example.org, {name: old.example.org, state: absent}]
 stalwart_hostnames: []
 
 # caddy_domains: all other sites. Give `user: alice` to forward to alice's own

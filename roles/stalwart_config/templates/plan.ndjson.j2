@@ -114,13 +114,18 @@
 {%- endif -%}
 
 {#- Further names for clients (stalwart_hostnames): one certificate each, like the host name. -#}
-{%- for h in stalwart_hostnames | default([]) | unique if h | length > 0 and h not in domain_names and h != stalwart_hostname | default('') -%}
+{%- set seen_hostnames = [] -%}
+{%- for e in stalwart_hostnames | default([]) -%}
+{%- set h = e.name if e is mapping else e -%}
+{%- if (e.state | default('present') if e is mapping else 'present') == 'present' and h | length > 0 and h not in domain_names and h != stalwart_hostname | default('') and h not in seen_hostnames -%}
+{%- set _ = seen_hostnames.append(h) -%}
 {%-   set ops.list = ops.list + [{
         '@type': 'upsert', 'object': 'Certificate', 'matchOn': ['subjectAlternativeNames'],
         'value': {('certificate-' ~ (h | replace('.', '-'))): {
           'certificate': {'@type': 'File', 'filePath': stalwart_certs_dir ~ '/' ~ h ~ '.crt'},
           'privateKey': {'@type': 'File', 'filePath': stalwart_certs_dir ~ '/' ~ h ~ '.key'},
           'subjectAlternativeNames': {h: true}}}}] -%}
+{%- endif -%}
 {%- endfor -%}
 
 {#- Stage 4: domains -#}

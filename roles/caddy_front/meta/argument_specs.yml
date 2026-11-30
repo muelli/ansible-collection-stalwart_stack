@@ -5,7 +5,7 @@ argument_specs:
     description: Every variable also has a comment in defaults/main.yml.
     options:
       stalwart_hostname: {type: str, description: "Where Stalwart listens, for example mail.example.org; forwarded entirely to Stalwart. Needs no stalwart_domains entry."}
-      stalwart_hostnames: {type: list, elements: str, default: [], description: "More names that forward to Stalwart and get a certificate, for clients; no mail domains, not in MX or SRV."}
+      stalwart_hostnames: {type: list, elements: raw, default: [], description: "Each entry is a host name, or a map {name, state: present|absent}. More names that forward to Stalwart and get a certificate, for clients; no mail domains, not in MX or SRV."}
       stalwart_domains:
         type: list
         elements: dict
