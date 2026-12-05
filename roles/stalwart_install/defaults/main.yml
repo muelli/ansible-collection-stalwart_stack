@@ -3,10 +3,13 @@
 # together. The sha256 sums below are the digests GitHub publishes for the
 # release assets; an unlisted version fails unless you provide
 # stalwart_checksum / stalwart_cli_checksum yourself.
-stalwart_version: "1.2.2"
+stalwart_version: "1.2.3"
 stalwart_cli_version: "2.0.1"
 
 stalwart_checksums:
+  "1.2.3":
+    x86_64: "sha256:273cc4f2f2ae7aa9a72ae50eddc6a6159148e45e17fc41a3546244fbc4588aff"
+    aarch64: "sha256:139ed411b55fc66f811ca58833f299ce7682914a8bca869e17570564be3ea5bb"
   "1.2.2":
     x86_64: "sha256:2c1afc7aaf809ec940e7f6edfa17d2193ad6893efd91a76e3d5d923b366583d2"
     aarch64: "sha256:df635aece4c10c45a9b62a7d0b2fdcd7e4ab258191db2681d723634ee97ef37f"
@@ -60,8 +63,11 @@ stalwart_cli_checksum: "{{ (stalwart_cli_checksums[stalwart_cli_version] | defau
 # and runs by hand (`vandelay import ...`, `vandelay export ...`); nothing in
 # these roles calls it. Off by default.
 stalwart_install_vandelay: false
-stalwart_vandelay_version: "2.0.0"
+stalwart_vandelay_version: "2.0.1"
 stalwart_vandelay_checksums:
+  "2.0.1":
+    x86_64: "sha256:a77cbe2d0cfb55926812c94a6e2a947d8ef9c5966d6df83a84afc61d92011cd1"
+    aarch64: "sha256:8a67767fe5efb2446da49d823a51ede8d5e77041c970307795196d539a331e69"
   "2.0.0":
     x86_64: "sha256:2905a241ce554c9d6c53ab5e852a8309010e607c0468b4bf604e7feb3b737768"
     aarch64: "sha256:7a922966cb058e579b83c14b30588620d9168c03e144b08764a445e3808d6bbf"
