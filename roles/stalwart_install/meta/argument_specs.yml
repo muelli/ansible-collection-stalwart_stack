@@ -12,7 +12,7 @@ argument_specs:
         no_log: true
         description: Password of the fallback administrator. Keep it in a vault.
       stalwart_admin_user: {type: str, default: admin, description: "Name of the fallback administrator."}
-      stalwart_version: {type: str, default: "1.2.3", description: "Stalwart release to install. Needs a checksum in stalwart_checksums or stalwart_checksum."}
+      stalwart_version: {type: str, default: "1.2.4", description: "Stalwart release to install. Needs a checksum in stalwart_checksums or stalwart_checksum."}
       stalwart_cli_version: {type: str, default: "2.0.1", description: "stalwart-cli release; has to match the server."}
       stalwart_checksums: {type: dict, description: "Per version and architecture sha256 of the server tarball: {'1.1.0': {x86_64: 'sha256:...', aarch64: 'sha256:...'}}."}
       stalwart_cli_checksums: {type: dict, description: "Same shape, for stalwart-cli."}
@@ -20,7 +20,7 @@ argument_specs:
       stalwart_cli_checksum: {type: str, description: "Override the looked-up CLI checksum (sha256:...)."}
       stalwart_verify_sigstore: {type: bool, default: false, description: "Also verify the sigstore bundle; needs cosign on the target."}
       stalwart_install_vandelay: {type: bool, default: false, description: "Also install Vandelay, the account migration tool."}
-      stalwart_vandelay_version: {type: str, default: "2.0.1", description: "Vandelay release."}
+      stalwart_vandelay_version: {type: str, default: "2.0.2", description: "Vandelay release."}
       stalwart_vandelay_checksums: {type: dict, description: "Per version and architecture sha256, same shape as stalwart_checksums."}
       stalwart_vandelay_checksum: {type: str, description: "Override the looked-up Vandelay checksum."}
       stalwart_system_user: {type: str, default: stalwart, description: "Account the server runs as."}

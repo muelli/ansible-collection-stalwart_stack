@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- stalwart_install: Stalwart 1.2.4 (checksums for x86_64 and aarch64; <https://github.com/stalwartlabs/stalwart/releases/tag/v1.2.4>).
+
+- stalwart_install: Vandelay 2.0.2 (checksums for x86_64 and aarch64; <https://github.com/stalwartlabs/vandelay/releases/tag/v2.0.2>).
+
 - stalwart_install: Stalwart 1.2.3 (checksums for x86_64 and aarch64; <https://github.com/stalwartlabs/stalwart/releases/tag/v1.2.3>).
 
 - stalwart_install: Vandelay 2.0.1 (checksums for x86_64 and aarch64; <https://github.com/stalwartlabs/vandelay/releases/tag/v2.0.1>).
