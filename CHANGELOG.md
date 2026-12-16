@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- stalwart_config: the plan is also applied when the server lacks a declared domain, account, group or mailing list (it used to be skipped whenever the plan was unchanged, so an object deleted on the server never came back).
+
 - bulwark: Bulwark 1.23.0 (the new default; <https://github.com/bulwarkmail/webmail/releases/tag/1.23.0>).
 
 - stalwart_install: Stalwart 1.3.0 (checksums for x86_64 and aarch64; <https://github.com/stalwartlabs/stalwart/releases/tag/v1.3.0>).

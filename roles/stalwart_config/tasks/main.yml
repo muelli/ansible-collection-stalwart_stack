@@ -173,12 +173,31 @@
     checksum_algorithm: sha256
   register: stalwart_plan_stat
 
+- name: Look up what the server has, to notice what is missing from it
+  ansible.builtin.include_tasks: list_ids.yml
+  when: stalwart_sentinel.stat.exists
+
+- name: Work out which declared domains, accounts, groups and lists the server lacks
+  ansible.builtin.set_fact:
+    # The checksum below only says the plan is unchanged, not that the server still
+    # matches it (an object may have been deleted by hand, or by a failed run).
+    stalwart_missing_objects: >-
+      {%- set have = [] -%}
+      {%- for l in stalwart_listing.results[0].stdout_lines | default([]) if l is match('^[{]') -%}{%- set _ = have.append((l | from_json).name) -%}{%- endfor -%}
+      {%- set out = [] -%}
+      {%- for d in stalwart_domains | selectattr('state', 'equalto', 'present') if d.name not in have -%}{%- set _ = out.append(d.name) -%}{%- endfor -%}
+      {%- for e in stalwart_accounts_norm + stalwart_groups_norm if e.state == 'present' and (e.name ~ '@' ~ e.domain) not in stalwart_account_ids -%}{%- set _ = out.append(e.name ~ '@' ~ e.domain) -%}{%- endfor -%}
+      {%- for e in stalwart_lists_norm if e.state == 'present' and (e.name ~ '@' ~ e.domain) not in stalwart_list_ids -%}{%- set _ = out.append(e.name ~ '@' ~ e.domain) -%}{%- endfor -%}
+      {{ out }}
+  when: stalwart_sentinel.stat.exists
+
 - name: Decide whether the plan has to be applied
   ansible.builtin.set_fact:
     stalwart_plan_checksum: "{{ stalwart_plan_stat.stat.checksum ~ '+' ~ (stalwart_pre_plan.checksum | default('')) }}"
     stalwart_apply_needed: >-
       {{ (stalwart_applied_plan.content | default('') | b64decode | trim) != (stalwart_plan_stat.stat.checksum ~ '+' ~ (stalwart_pre_plan.checksum | default('')))
-         or not stalwart_sentinel.stat.exists or stalwart_force_apply | bool }}
+         or not stalwart_sentinel.stat.exists or stalwart_force_apply | bool
+         or stalwart_missing_objects | default([]) | length > 0 }}
 
 - name: Apply the destroys that have to come first
   ansible.builtin.command:
