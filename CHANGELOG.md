@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- bulwark: Bulwark 1.23.0 (the new default; <https://github.com/bulwarkmail/webmail/releases/tag/1.23.0>).
+
 - stalwart_install: Stalwart 1.3.0 (checksums for x86_64 and aarch64; <https://github.com/stalwartlabs/stalwart/releases/tag/v1.3.0>).
 
 - stalwart_install: Stalwart 1.2.4 (checksums for x86_64 and aarch64; <https://github.com/stalwartlabs/stalwart/releases/tag/v1.2.4>).
