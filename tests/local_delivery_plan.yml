@@ -1,0 +1,41 @@
+---
+# Offline check of `local_delivery: false` and `certificate: none` in the plan (run by tests/run.sh):
+# the domain is created without a certificate and with relaying allowed, and the first outbound
+# routing rule leaves its recipients to the normal routing instead of local delivery.
+- name: Render the plan for a send-only domain
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  vars_files:
+    - ../roles/stalwart_config/defaults/main.yml
+  tasks:
+    - name: Test inputs
+      ansible.builtin.set_fact:
+        stalwart_hostname: mail.example.org
+        stalwart_domains:
+          - {name: example.org, state: present}
+          - {name: sender.example, state: present, certificate: none, local_delivery: false, subdomains: []}
+          - {name: gone.example, state: absent, local_delivery: false}
+        sender_domain_routing:
+          - {sender: '@sender.example', route: other}
+    - name: Render
+      ansible.builtin.set_fact:
+        ops: >-
+          {{ lookup('ansible.builtin.template', '../roles/stalwart_config/templates/plan.ndjson.j2').splitlines() | map('from_json') | list }}
+    - name: Pick what is checked
+      ansible.builtin.set_fact:
+        route: "{{ (ops | selectattr('object', 'equalto', 'MtaOutboundStrategy') | first).value.route }}"
+        domains: "{{ ops | selectattr('object', 'equalto', 'Domain') | selectattr('@type', 'equalto', 'upsert') | map(attribute='value') | map('dict2items') | map('first') | map(attribute='value') | list }}"
+        certs: "{{ ops | selectattr('object', 'equalto', 'Certificate') | selectattr('@type', 'equalto', 'upsert') | map(attribute='value') | map('dict2items') | map('first') | map(attribute='value') | map(attribute='subjectAlternativeNames') | map('list') | flatten }}"
+    - name: Check it
+      ansible.builtin.assert:
+        that:
+          # only the present send-only domain is excluded from local delivery
+          - "route.match['0'].if == \"is_local_domain(rcpt_domain) && rcpt_domain != 'sender.example'\""
+          - "route.match['1'] == {'if': \"sender_domain == 'sender.example'\", 'then': \"'other'\"}"
+          - "(domains | selectattr('name', 'equalto', 'sender.example') | first).certificateManagement == {'@type': 'Manual'}"
+          - (domains | selectattr('name', 'equalto', 'sender.example') | first).allowRelaying
+          - (domains | selectattr('name', 'equalto', 'example.org') | first).allowRelaying is not defined
+          - "'sender.example' not in certs"
+          - "'example.org' in certs"
+        quiet: true

@@ -92,7 +92,7 @@
 {%- endfor -%}
 
 {#- Stage 3: certificates synced from Caddy (not for the domains Stalwart orders itself) -#}
-{%- for domain in stalwart_domains if domain.state == 'present' and domain.certificate | default('caddy') != 'acme' -%}
+{%- for domain in stalwart_domains if domain.state == 'present' and domain.certificate | default('caddy') not in ['acme', 'none'] -%}
 {%-   set slug = 'certificate-' ~ (domain.name | replace('.', '-')) -%}
 {%-   set ops.list = ops.list + [{
         '@type': 'upsert', 'object': 'Certificate', 'matchOn': ['subjectAlternativeNames'],
@@ -144,6 +144,8 @@
 {%-     set san = {} -%}
 {%-     for n in domain.acme_names | default([]) -%}{%- set _ = san.update({n: true}) -%}{%- endfor -%}
 {%-     set cert_mgmt = {'@type': 'Automatic', 'acmeProviderId': '#acme-' ~ (domain.acme_provider | default(stalwart_acme_default_provider)), 'subjectAlternativeNames': san} -%}
+{%-   elif domain.certificate | default('caddy') == 'none' -%}
+{%-     set cert_mgmt = {'@type': 'Manual'} -%}
 {%-   else -%}
 {%-     set cert_mgmt = {'@type': 'Manual', 'certificateId': '#' ~ slug} -%}
 {%-   endif -%}
@@ -151,6 +153,8 @@
           'name': domain.name,
           'certificateManagement': cert_mgmt,
           'dnsManagement': dns_mgmt} -%}
+{#- local_delivery: false is a domain that exists only so that its addresses may send (see the routing rule below). -#}
+{%-   if domain.local_delivery | default(true) | bool == false -%}{%- set _ = fields.update({'allowRelaying': true}) -%}{%- endif -%}
 {#- Without catch_all the server's value is left alone; null or "" clears it. -#}
 {%-   if domain.catch_all is defined -%}{%- set _ = fields.update({'catchAllAddress': (domain.catch_all or none)}) -%}{%- endif -%}
 {%-   set ops.list = ops.list + [{
@@ -321,7 +325,11 @@ if not address :all :is "from" "${envelope.from}" {
 {%- endif -%}
 
 {#- Stage 6: sender-domain based outbound routing -#}
-{%- set match = {'0': {'if': 'is_local_domain(rcpt_domain)', 'then': "'local'"}} -%}
+{#- A domain with `local_delivery: false` has addresses that may send, but its recipients are not
+    ours: mail to them goes out through the normal routing, not into a local mailbox. -#}
+{%- set remote_domains = stalwart_domains | selectattr('state', 'equalto', 'present') | rejectattr('local_delivery', 'undefined') | rejectattr('local_delivery') | map(attribute='name') | list -%}
+{%- set local_cond = 'is_local_domain(rcpt_domain)' ~ (' && rcpt_domain != \'' ~ remote_domains | join('\' && rcpt_domain != \'') ~ '\'' if remote_domains | length > 0 else '') -%}
+{%- set match = {'0': {'if': local_cond, 'then': "'local'"}} -%}
 {%- set idx = namespace(n=1) -%}
 {#- `user@host` compares the whole sender, `@host` its domain; addresses go first. -#}
 {%- set active_rules = sender_domain_routing | selectattr('state', 'undefined') | list + sender_domain_routing | selectattr('state', 'defined') | selectattr('state', 'equalto', 'present') | list -%}

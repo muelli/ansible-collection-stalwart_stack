@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- stalwart_config, caddy_front: `local_delivery: false` on a domain makes it send-only: its addresses may send (an account may own one), but mail to it is not delivered locally, it goes out through the normal routing. New `certificate: none` leaves a domain without any certificate (Caddy and Stalwart both skip it). Tried on a disposable Stalwart: with the setting reloaded, a message to a recipient on such a domain is relayed instead of failing with "Mailbox not found".
+
 - stalwart_config: the plan is also applied when the server lacks a declared domain, account, group or mailing list (it used to be skipped whenever the plan was unchanged, so an object deleted on the server never came back).
 
 - bulwark: Bulwark 1.23.0 (the new default; <https://github.com/bulwarkmail/webmail/releases/tag/1.23.0>).

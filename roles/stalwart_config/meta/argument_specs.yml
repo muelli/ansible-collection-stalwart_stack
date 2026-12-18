@@ -21,7 +21,8 @@ argument_specs:
           catch_all: {type: str, description: "Catch-all address, which must exist. Left out keeps the server's value; null or '' clears it."}
           wildcard: {type: bool, default: true, description: "false: no wildcard certificate."}
           serve_http: {type: bool, default: false, description: "true: Caddy forwards everything on the domain's own name to Stalwart."}
-          certificate: {type: str, default: caddy, choices: [caddy, acme], description: "caddy: caddy_front orders the certificates and copies them to Stalwart; acme: Stalwart orders them itself (stalwart_acme_providers)."}
+          certificate: {type: str, default: caddy, choices: [caddy, acme, none], description: "caddy: caddy_front orders the certificates and copies them to Stalwart; acme: Stalwart orders them itself (stalwart_acme_providers); none: no certificate at all, for a domain nobody connects to."}
+          local_delivery: {type: bool, default: true, description: "false: a domain whose addresses may send but whose recipients are not ours (say a mailbox elsewhere used as sender). Mail to it is not delivered locally: the first routing rule skips it, so it goes out like any external recipient, and the domain allows relaying. Not checked for published mail DNS records. Combine with certificate none, no dns, subdomains []."}
           acme_provider: {type: str, description: "With certificate acme: name of an entry of stalwart_acme_providers; default stalwart_acme_default_provider."}
           acme_names: {type: list, elements: str, default: [], description: "With certificate acme: the names of the certificate. Empty: what Stalwart orders by default (with dns01 the domain and a wildcard)."}
       stalwart_acme_providers:

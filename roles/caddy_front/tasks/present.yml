@@ -97,7 +97,7 @@
     # provider (or the internal CA).
     caddy_wildcard_parents: >-
       {%- set out = [] -%}
-      {%- for d in stalwart_domains if d.state == 'present' and d.wildcard | default(true) and d.certificate | default('caddy') != 'acme' -%}
+      {%- for d in stalwart_domains if d.state == 'present' and d.wildcard | default(true) and d.certificate | default('caddy') not in ['acme', 'none'] -%}
       {%- if caddy_tls_mode == 'internal' or d.dns is defined -%}{%- set _ = out.append(d.name) -%}{%- endif -%}
       {%- endfor -%}
       {{ out }}
@@ -170,7 +170,7 @@
     # neither serves a placeholder nor copies a certificate for them.
     caddy_stalwart_entries: >-
       {%- set out = [] -%}
-      {%- for d in stalwart_domains if d.certificate | default('caddy') != 'acme' -%}
+      {%- for d in stalwart_domains if d.certificate | default('caddy') not in ['acme', 'none'] -%}
       {%- set _ = out.append(d) -%}
       {%- endfor -%}
       {{ out + caddy_stalwart_host_entry + caddy_stalwart_extra_host_entries }}
