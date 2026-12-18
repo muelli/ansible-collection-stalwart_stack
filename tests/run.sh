@@ -17,6 +17,7 @@ step "outbound source addresses in the plan" ansible-playbook -i localhost, -c l
 step "extra host names in the plan" ansible-playbook -i localhost, -c local tests/hostnames_plan.yml
 step "recipient policies and alias flags in the plan" ansible-playbook -i localhost, -c local tests/policies_plan.yml
 step "ACME domains in the plan" ansible-playbook -i localhost, -c local tests/acme_plan.yml
+step "relay login in the plan" ansible-playbook -i localhost, -c local tests/relay_auth_plan.yml
 step "send-only domains (local_delivery false) in the plan" ansible-playbook -i localhost, -c local tests/local_delivery_plan.yml
 step "YAML and Jinja parse" python3 - <<'PY'
 import glob, sys, yaml, jinja2

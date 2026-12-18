@@ -1,0 +1,30 @@
+---
+# Offline check of the relay login in the plan (run by tests/run.sh): since Stalwart 1.2.2 it is one
+# `auth` object (Basic with username and secret), not authUsername/authSecret.
+- name: Render the plan for relays with and without a login
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  vars_files:
+    - ../roles/stalwart_config/defaults/main.yml
+  tasks:
+    - name: Test inputs
+      ansible.builtin.set_fact:
+        stalwart_hostname: mail.example.org
+        stalwart_domains: [{name: example.org, state: present}]
+        stalwart_relay_hosts:
+          - {name: with, address: smtp.example.net, port: 587, auth_username: me@example.net, auth_secret: s3cret}
+          - {name: without, address: smtp.example.com, port: 25}
+    - name: Render
+      ansible.builtin.set_fact:
+        routes: >-
+          {{ lookup('ansible.builtin.template', '../roles/stalwart_config/templates/plan.ndjson.j2').splitlines()
+             | map('from_json') | selectattr('object', 'equalto', 'MtaRoute') | selectattr('@type', 'equalto', 'upsert')
+             | map(attribute='value') | map('dict2items') | map('first') | map(attribute='value') | list }}
+    - name: Check it
+      ansible.builtin.assert:
+        that:
+          - "(routes | selectattr('name', 'equalto', 'with') | first).auth == {'@type': 'Basic', 'username': 'me@example.net', 'secret': {'@type': 'Value', 'secret': 's3cret'}}"
+          - "(routes | selectattr('name', 'equalto', 'without') | first).auth == {'@type': 'None'}"
+          - "'authUsername' not in (routes | selectattr('name', 'equalto', 'with') | first)"
+        quiet: true

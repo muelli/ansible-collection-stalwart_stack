@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- stalwart_config: relay logins (`auth_username`, `auth_secret` of stalwart_relay_hosts) are written as Stalwart's `auth` object (Basic). Stalwart 1.2.2 replaced authUsername/authSecret by it and ignored the old fields, so relays with a login sent without one; a relay without credentials is set to `auth: None`. Needs Stalwart 1.2.2 or later.
+
 - stalwart_config, caddy_front: `local_delivery: false` on a domain makes it send-only: its addresses may send (an account may own one), but mail to it is not delivered locally, it goes out through the normal routing. New `certificate: none` leaves a domain without any certificate (Caddy and Stalwart both skip it). Tried on a disposable Stalwart: with the setting reloaded, a message to a recipient on such a domain is relayed instead of failing with "Mailbox not found".
 
 - stalwart_config: the plan is also applied when the server lacks a declared domain, account, group or mailing list (it used to be skipped whenever the plan was unchanged, so an object deleted on the server never came back).

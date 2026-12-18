@@ -35,8 +35,13 @@
         'protocol': route.protocol | default('smtp') | lower, 'implicitTls': route.implicit_tls | default(false) | bool,
         'allowInvalidCerts': route.allow_invalid_certs | default(false) | bool, 'description': route.description | default(none)
       } -%}
-{%-   if route.auth_username is defined -%}{%- set _ = fields.update({'authUsername': route.auth_username}) -%}{%- endif -%}
-{%-   if route.auth_secret is defined -%}{%- set _ = fields.update({'authSecret': {'@type': 'Value', 'secret': route.auth_secret}}) -%}{%- endif -%}
+{#- Stalwart 1.2.2 replaced authUsername/authSecret by one `auth` object, which is Basic, OAuthToken, OAuthClient or None.
+    An entry without credentials is set to None, so credentials removed from the inventory are removed from the server. -#}
+{%-   if route.auth_username is defined and route.auth_secret is defined -%}
+{%-     set _ = fields.update({'auth': {'@type': 'Basic', 'username': route.auth_username, 'secret': {'@type': 'Value', 'secret': route.auth_secret}}}) -%}
+{%-   else -%}
+{%-     set _ = fields.update({'auth': {'@type': 'None'}}) -%}
+{%-   endif -%}
 {%-   set ops.list = ops.list + [{'@type': 'upsert', 'object': 'MtaRoute', 'matchOn': ['name'], 'value': {'route-' ~ route.name: fields}}] -%}
 {%- endfor -%}
 
