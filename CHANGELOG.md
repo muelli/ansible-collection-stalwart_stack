@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- stalwart_install: Stalwart 1.3.2 (checksums for x86_64 and aarch64; <https://github.com/stalwartlabs/stalwart/releases/tag/v1.3.2>).
+
+- stalwart_install: stalwart-cli 2.0.2 (checksums for x86_64 and aarch64; <https://github.com/stalwartlabs/cli/releases/tag/v2.0.2>).
+
+- stalwart_install: Vandelay 2.0.3 (checksums for x86_64 and aarch64; <https://github.com/stalwartlabs/vandelay/releases/tag/v2.0.3>).
+
+- bulwark: Bulwark 1.24.0 (the new default; <https://github.com/bulwarkmail/webmail/releases/tag/1.24.0>).
+
 - stalwart_config: relay logins (`auth_username`, `auth_secret` of stalwart_relay_hosts) are written as Stalwart's `auth` object (Basic). Stalwart 1.2.2 replaced authUsername/authSecret by it and ignored the old fields, so relays with a login sent without one; a relay without credentials is set to `auth: None`. Needs Stalwart 1.2.2 or later.
 
 - stalwart_config, caddy_front: `local_delivery: false` on a domain makes it send-only: its addresses may send (an account may own one), but mail to it is not delivered locally, it goes out through the normal routing. New `certificate: none` leaves a domain without any certificate (Caddy and Stalwart both skip it). Tried on a disposable Stalwart: with the setting reloaded, a message to a recipient on such a domain is relayed instead of failing with "Mailbox not found".
