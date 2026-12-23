@@ -1,0 +1,51 @@
+---
+# Spam traps (`stalwart_spam_traps`). The plan has written the present entries; this file deletes
+# those marked `state: absent` and makes the server read the lookup lists.
+- name: Every spam trap is an address, or a name with an optional state
+  ansible.builtin.assert:
+    that: >-
+      (item is string and '@' in item) or
+      (item is mapping and '@' in item.name | default('') and item.state | default('present') in ['present', 'absent'])
+    fail_msg: "stalwart_spam_traps: '{{ item }}' must be an address or {name: address, state: present|absent}."
+    quiet: true
+  loop: "{{ stalwart_spam_traps }}"
+
+- name: List the spam traps the server has
+  ansible.builtin.command:
+    argv: ["{{ stalwart_bin_dir }}/stalwart-cli", query, MemoryLookupKey, --where, namespace=spam-traps, --fields, key, --json, --no-color]
+  environment:
+    STALWART_URL: "{{ stalwart_mgmt_url }}"
+    STALWART_USER: "{{ stalwart_admin_user }}"
+    STALWART_PASSWORD: "{{ stalwart_admin_password }}"
+  register: stalwart_trap_entries
+  changed_when: false
+  check_mode: false
+
+- name: Delete the spam traps that are marked absent
+  ansible.builtin.command:
+    argv: ["{{ stalwart_bin_dir }}/stalwart-cli", delete, MemoryLookupKey, --ids, "{{ item.id }}", --no-color]
+  environment:
+    STALWART_URL: "{{ stalwart_mgmt_url }}"
+    STALWART_USER: "{{ stalwart_admin_user }}"
+    STALWART_PASSWORD: "{{ stalwart_admin_password }}"
+  loop: >-
+    {{ stalwart_trap_entries.stdout_lines | select('match', '^[{]') | map('from_json')
+       | selectattr('key', 'in', _absent) | list }}
+  loop_control:
+    label: "{{ item.key }}"
+  vars:
+    _absent: >-
+      {{ stalwart_spam_traps | selectattr('state', 'defined') | selectattr('state', 'equalto', 'absent')
+         | map(attribute='name') | map('lower') | list }}
+  register: stalwart_trap_deleted
+  changed_when: true
+
+- name: Make the running server read the spam trap list
+  ansible.builtin.command:
+    argv: ["{{ stalwart_bin_dir }}/stalwart-cli", create, Action/ReloadLookupStores, --json, "{}", --no-color]
+  environment:
+    STALWART_URL: "{{ stalwart_mgmt_url }}"
+    STALWART_USER: "{{ stalwart_admin_user }}"
+    STALWART_PASSWORD: "{{ stalwart_admin_password }}"
+  changed_when: true
+  when: stalwart_apply_needed | bool or stalwart_trap_deleted is changed

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- stalwart_config: `stalwart_spam_traps` lists spam trap addresses (an address, or `{name, state}`), written to Stalwart's `spam-traps` lookup list. The address must be one Stalwart accepts (account, alias or catch-all).
+
 - bulwark: Bulwark 1.25.0 (the new default; <https://github.com/bulwarkmail/webmail/releases/tag/1.25.0>).
 
 - stalwart_install: Stalwart 1.3.2 (checksums for x86_64 and aarch64; <https://github.com/stalwartlabs/stalwart/releases/tag/v1.3.2>).

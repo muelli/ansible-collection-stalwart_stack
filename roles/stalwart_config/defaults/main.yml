@@ -159,6 +159,15 @@ stalwart_recipient_policies: []
 stalwart_recipient_policy_namespace: rcpt-policy
 stalwart_recipient_policy_spam_score: 20
 
+# Spam trap addresses: mail to one is tagged SPAM_TRAP (Junk) and kept as a spam sample for
+# the classifier. Each entry is an address, or {name: address, state: absent} to remove it.
+# Entries are matched literally (no globs), and Stalwart only sees mail for addresses it accepts:
+# make the trap an alias of an account (or rely on a catch-all), else it is refused at RCPT TO.
+# Traps not listed here (added in the WebUI) are left alone.
+#   - old-list@example.org
+#   - {name: retired@example.org, state: absent}
+stalwart_spam_traps: []
+
 # Webhooks: Stalwart POSTs the events to a URL (matched by `url`). Nothing in the role needs one;
 # the default events are the ones that show DNS, certificate and token trouble early. Events are
 # listed by their names (no wildcards); `level` is the minimum level sent.

@@ -263,6 +263,14 @@
             'condition': {'else': "key_get('" ~ stalwart_recipient_policy_namespace ~ "', email)"}}}}) -%}
 {%- endif -%}
 
+{#- Spam trap addresses (stalwart_spam_traps): a key in the `spam-traps` lookup list. Absent ones
+    are deleted by id in tasks/spam_traps.yml. -#}
+{%- for t in stalwart_spam_traps if t is string or t.state | default('present') == 'present' -%}
+{%-   set trap = t if t is string else t.name -%}
+{%-   set _ = ops.list.append({'@type': 'upsert', 'object': 'MemoryLookupKey', 'matchOn': ['namespace', 'key'],
+        'value': {'trap-' ~ loop.index0: {'namespace': 'spam-traps', 'key': trap | lower, 'isGlobPattern': false}}}) -%}
+{%- endfor -%}
+
 {#- Stage 4d: the From header of mail submitted by users (stalwart_enforce_from_header). Stalwart only
     forces the envelope sender to be the user's own address; this DATA-stage Sieve script makes the
     visible From address the same one. null leaves the server alone, false removes the hook. -#}

@@ -101,6 +101,11 @@ argument_specs:
           action: {type: str, choices: [spam, discard, reject], description: "Required unless state is absent. spam delivers to Junk, discard accepts and drops, reject refuses after DATA."}
           state: {type: str, default: present, choices: [present, absent], description: "absent deletes the entry."}
       stalwart_recipient_policy_namespace: {type: str, default: rcpt-policy, description: "Namespace of the lookup list that holds the policies."}
+      stalwart_spam_traps:
+        type: list
+        elements: raw
+        default: []
+        description: "Spam trap addresses, each an address or {name, state: present|absent}. The address must be one Stalwart accepts; no globs."
       stalwart_webhooks:
         type: list
         elements: dict

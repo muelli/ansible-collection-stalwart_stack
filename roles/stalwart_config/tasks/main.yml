@@ -439,6 +439,10 @@
   ansible.builtin.include_tasks: policies.yml
   when: stalwart_recipient_policies | length > 0
 
+- name: Spam traps - remove absent entries and reload the lookup lists
+  ansible.builtin.include_tasks: spam_traps.yml
+  when: stalwart_spam_traps | length > 0
+
 - name: Remove the webhooks that are marked absent
   ansible.builtin.include_tasks: webhooks.yml
   when: stalwart_webhooks | selectattr('state', 'defined') | selectattr('state', 'equalto', 'absent') | list | length > 0

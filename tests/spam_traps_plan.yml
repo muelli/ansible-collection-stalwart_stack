@@ -1,0 +1,31 @@
+---
+# Offline check of how stalwart_spam_traps ends up in the plan (run by tests/run.sh).
+- name: Render the plan with spam traps
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  vars_files:
+    - ../roles/stalwart_config/defaults/main.yml
+  tasks:
+    - name: Test inputs
+      ansible.builtin.set_fact:
+        stalwart_hostname: mail.example.org
+        stalwart_domains: [{name: example.org, state: present}]
+        stalwart_accounts: []
+        stalwart_spam_traps:
+          - Trap@example.org
+          - {name: other@example.org}
+          - {name: third@example.org, state: present}
+          - {name: gone@example.org, state: absent}
+    - name: Render
+      ansible.builtin.set_fact:
+        traps: >-
+          {{ lookup('ansible.builtin.template', '../roles/stalwart_config/templates/plan.ndjson.j2').splitlines()
+             | map('from_json') | selectattr('object', 'equalto', 'MemoryLookupKey') | list }}
+    - name: Check them
+      ansible.builtin.assert:
+        that:
+          - "traps | map(attribute='value') | map('dict2items') | flatten | map(attribute='value.key') | list == ['trap@example.org', 'other@example.org', 'third@example.org']"
+          - "(traps | first).value['trap-0'] == {'namespace': 'spam-traps', 'key': 'trap@example.org', 'isGlobPattern': false}"
+          - "(traps | first).matchOn == ['namespace', 'key']"
+        quiet: true
