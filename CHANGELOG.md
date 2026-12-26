@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- stalwart_config: a fresh server is installed with its listeners only, started normally so that Stalwart creates its own defaults (routes, queues, roles, spam rule download, ...), and then configured through the management listener. Before, the whole plan went in through the recovery instance, which made Stalwart skip the defaults of every kind the plan touched. Existing servers are not affected.
+
+- stalwart_config: creates the outbound routes `mx` and `local` that its routing rules refer to. Stalwart skips them once any route exists.
+
+- stalwart_config: downloads Stalwart's spam filter rules when the server has none of the built-in ones (`stalwart_spam_rules_fetch`). A rule added by the role made Stalwart skip its own first download, so no check had a score.
+
+- stalwart_config: `send_as_domains` of an account lets it send with any address of those domains (sets `MtaStageAuth.mustMatchSender`).
+
 - bulwark: Bulwark 1.25.1 (the new default; <https://github.com/bulwarkmail/webmail/releases/tag/1.25.1>).
 
 - stalwart_config: `stalwart_spam_traps` lists spam trap addresses (an address, or `{name, state}`), written to Stalwart's `spam-traps` lookup list. The address must be one Stalwart accepts (account, alias or catch-all).

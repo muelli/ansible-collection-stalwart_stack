@@ -1,0 +1,42 @@
+---
+# Stalwart downloads its spam filter rules on a start at which no SpamRule exists, and never later
+# by itself. A rule of ours (recipient policies) is enough to make it skip that, leaving every
+# built-in check without a score. The downloaded rules are recognised by their STWT_ names.
+- name: Look up the spam filter rules of the server
+  ansible.builtin.command:
+    argv: ["{{ stalwart_bin_dir }}/stalwart-cli", query, SpamRule, --fields, name, --json, --no-color]
+  environment: &stalwart_cli_env
+    STALWART_URL: "{{ stalwart_mgmt_url }}"
+    STALWART_USER: "{{ stalwart_admin_user }}"
+    STALWART_PASSWORD: "{{ stalwart_admin_password }}"
+  register: stalwart_spam_rule_list
+  changed_when: false
+
+- name: Download the spam filter rules the server lacks
+  when:
+    - stalwart_spam_rule_list.stdout is defined
+    - "'STWT_' not in stalwart_spam_rule_list.stdout"
+  block:
+    - name: Queue the rule update
+      ansible.builtin.command:
+        argv:
+          - "{{ stalwart_bin_dir }}/stalwart-cli"
+          - create
+          - Task/SpamFilterMaintenance
+          - --field
+          - maintenanceType=updateRules
+          - --field
+          - 'status={"@type":"Pending","due":"{{ now(utc=true, fmt="%Y-%m-%dT%H:%M:%SZ") }}"}'
+          - --no-color
+      environment: *stalwart_cli_env
+      changed_when: true
+
+    - name: Wait for the rules to arrive
+      ansible.builtin.command:
+        argv: ["{{ stalwart_bin_dir }}/stalwart-cli", query, SpamRule, --fields, name, --json, --no-color]
+      environment: *stalwart_cli_env
+      register: stalwart_spam_rule_wait
+      changed_when: false
+      until: "'STWT_' in stalwart_spam_rule_wait.stdout"
+      retries: "{{ stalwart_spam_rules_retries }}"
+      delay: 5

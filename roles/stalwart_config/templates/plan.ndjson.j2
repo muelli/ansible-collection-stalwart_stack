@@ -25,7 +25,12 @@
 {%- endfor -%}
 {%- set ops.list = ops.list + [{'@type': 'upsert', 'object': 'NetworkListener', 'matchOn': ['name'], 'value': listeners}] -%}
 
-{#- Stage 1: outbound relays (MtaRoute) -#}
+{#- Stage 1: outbound routes (MtaRoute) -#}
+{#- The routing rules refer to `mx` and `local`. Stalwart creates these only while it has no route at
+    all, which a relay of ours prevents. Name and type only, so the settings of an existing route stay. -#}
+{%- for name, type in [('mx', 'Mx'), ('local', 'Local')] if name not in stalwart_relay_hosts | map(attribute='name') | list -%}
+{%-   set ops.list = ops.list + [{'@type': 'upsert', 'object': 'MtaRoute', 'matchOn': ['name'], 'value': {'route-' ~ name: {'@type': type, 'name': name}}}] -%}
+{%- endfor -%}
 {%- for route in stalwart_relay_hosts if route.state | default('present', true) == 'absent' -%}
 {%-   set ops.list = ops.list + [{'@type': 'destroy', 'object': 'MtaRoute', 'value': {'name': route.name}}] -%}
 {%- endfor -%}
@@ -296,6 +301,20 @@ if not address :all :is "from" "${envelope.from}" {
 {%-     set from_hook = {'match': {'0': {'if': cond.text, 'then': "'from-check'"}}, 'else': 'false'} -%}
 {%-   endif -%}
 {%-   set ops.list = ops.list + [{'@type': 'update', 'object': 'MtaStageData', 'id': 'singleton', 'value': {'script': from_hook}}] -%}
+{%- endif -%}
+
+{#- Stage 4d2: accounts that may send with any address of a domain (send_as_domains). mustMatchSender
+    is switched off for exactly these pairs of user and sender domain. One rule with all pairs, so an
+    update replaces it as a whole; the role leaves the setting alone while no account has the key. -#}
+{%- if stalwart_accounts | selectattr('send_as_domains', 'defined') | list | length > 0 -%}
+{%-   set pairs = [] -%}
+{%-   for acc in stalwart_accounts if acc.state | default('present') == 'present' -%}
+{%-     for d in acc.send_as_domains | default([]) -%}
+{%-       set _ = pairs.append("(authenticated_as == '" ~ (acc.name ~ '@' ~ acc.domain) | lower ~ "' && sender_domain == '" ~ d | lower ~ "')") -%}
+{%-     endfor -%}
+{%-   endfor -%}
+{%-   set match = {'0': {'if': pairs | join(' || '), 'then': 'false'}} if pairs | length > 0 else {} -%}
+{%-   set ops.list = ops.list + [{'@type': 'update', 'object': 'MtaStageAuth', 'id': 'singleton', 'value': {'mustMatchSender': {'match': match, 'else': 'true'}}}] -%}
 {%- endif -%}
 
 {#- Stage 4e: webhooks (stalwart_webhooks), matched by URL. Events are listed by name: the set does not

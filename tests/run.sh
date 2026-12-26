@@ -17,6 +17,8 @@ step "outbound source addresses in the plan" ansible-playbook -i localhost, -c l
 step "extra host names in the plan" ansible-playbook -i localhost, -c local tests/hostnames_plan.yml
 step "recipient policies and alias flags in the plan" ansible-playbook -i localhost, -c local tests/policies_plan.yml
 step "spam traps in the plan" ansible-playbook -i localhost, -c local tests/spam_traps_plan.yml
+step "send-as domains in the plan" ansible-playbook -i localhost, -c local tests/send_as_plan.yml
+step "spam rule download" ansible-playbook -i localhost, -c local tests/spam_rules.yml
 step "ACME domains in the plan" ansible-playbook -i localhost, -c local tests/acme_plan.yml
 step "relay login in the plan" ansible-playbook -i localhost, -c local tests/relay_auth_plan.yml
 step "send-only domains (local_delivery false) in the plan" ansible-playbook -i localhost, -c local tests/local_delivery_plan.yml

@@ -42,9 +42,11 @@ on x86_64 or aarch64 with systemd.
   `0660`, group `alice`; the front Caddy joins the group). The first request
   starts `systemd-socket-proxyd`, which starts alice's Caddy; both stop after
   `caddy_user_idle_time` without traffic.
-* Stalwart is configured only through `stalwart-cli apply`. The first apply runs
-  against a temporary recovery instance, later ones against a loopback-only
-  listener (`127.0.0.1:8081`), falling back to recovery if that fails.
+* Stalwart is configured only through `stalwart-cli apply`, against a
+  loopback-only listener (`127.0.0.1:8081`), falling back to a temporary recovery
+  instance if that fails. A fresh server first gets just its listeners through
+  the recovery instance, then starts normally and creates its own defaults,
+  before the whole plan is applied.
   Re-applying happens when the rendered plan changes, or with
   `-e stalwart_force_apply=true`.
 

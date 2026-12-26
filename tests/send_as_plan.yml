@@ -1,0 +1,44 @@
+---
+# Offline check of how send_as_domains ends up in the plan (run by tests/run.sh).
+- name: Render the plan with send_as_domains
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  vars_files:
+    - ../roles/stalwart_config/defaults/main.yml
+  vars:
+    stalwart_hostname: mail.example.org
+    stalwart_domains: [{name: example.org, state: present}, {name: me.example.org, state: present}]
+    auth_ops: >-
+      {{ lookup('ansible.builtin.template', '../roles/stalwart_config/templates/plan.ndjson.j2').splitlines()
+         | map('from_json') | selectattr('object', 'equalto', 'MtaStageAuth') | list }}
+  tasks:
+    - name: Pairs of user and domain are exempt
+      vars:
+        stalwart_accounts:
+          - {name: Me, domain: example.org, send_as_domains: [ME.example.org, example.org]}
+          - {name: gone, domain: example.org, state: absent, send_as_domains: [example.org]}
+          - {name: plain, domain: example.org}
+      ansible.builtin.assert:
+        that:
+          - auth_ops | length == 1
+          - auth_ops[0].value.mustMatchSender['else'] == 'true'
+          - auth_ops[0].value.mustMatchSender.match['0']['then'] == 'false'
+          - >-
+            auth_ops[0].value.mustMatchSender.match['0']['if'] ==
+            "(authenticated_as == 'me@example.org' && sender_domain == 'me.example.org') || (authenticated_as == 'me@example.org' && sender_domain == 'example.org')"
+        quiet: true
+    - name: An empty list removes the rule
+      vars:
+        stalwart_accounts: [{name: me, domain: example.org, send_as_domains: []}]
+      ansible.builtin.assert:
+        that:
+          - "auth_ops[0].value.mustMatchSender == {'match': {}, 'else': 'true'}"
+        quiet: true
+    - name: Without the key the setting is left alone
+      vars:
+        stalwart_accounts: [{name: me, domain: example.org}]
+      ansible.builtin.assert:
+        that:
+          - auth_ops | length == 0
+        quiet: true

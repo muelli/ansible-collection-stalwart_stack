@@ -51,6 +51,7 @@ argument_specs:
           state: {type: str, default: present, choices: [present, absent], description: "absent deletes the account and its mail."}
           description: {type: str, description: "Free text."}
           aliases: {type: list, elements: raw, description: "Full addresses on domains of stalwart_domains, or {address, enabled: false} to keep an alias that refuses mail. The role owns the list: others are removed; [] removes all; left out keeps the server's."}
+          send_as_domains: {type: list, elements: str, description: "Domains (in stalwart_domains) of which the account may use any address as sender. The role then owns MtaStageAuth.mustMatchSender; [] removes the permission, left out on every account leaves the server alone."}
           forward_to: {type: str, description: "One address every message is redirected to by the Sieve script stalwart-forward. null or '' removes the script; left out leaves the scripts alone."}
           forward_keep_copy: {type: bool, default: false, description: "Also keep the message in the mailbox."}
           groups: {type: list, elements: str, description: "Addresses of the stalwart_groups entries the account belongs to. [] removes all memberships; left out keeps them."}
@@ -101,6 +102,8 @@ argument_specs:
           action: {type: str, choices: [spam, discard, reject], description: "Required unless state is absent. spam delivers to Junk, discard accepts and drops, reject refuses after DATA."}
           state: {type: str, default: present, choices: [present, absent], description: "absent deletes the entry."}
       stalwart_recipient_policy_namespace: {type: str, default: rcpt-policy, description: "Namespace of the lookup list that holds the policies."}
+      stalwart_spam_rules_fetch: {type: bool, default: true, description: "Download Stalwart's spam filter rules when the server has none of the built-in ones."}
+      stalwart_spam_rules_retries: {type: int, default: 24, description: "How often (5 s apart) to look for the downloaded rules before failing."}
       stalwart_spam_traps:
         type: list
         elements: raw

@@ -1,0 +1,53 @@
+---
+# Offline check of tasks/spam_rules.yml against a stand-in stalwart-cli (run by tests/run.sh).
+- name: Download the spam rules only when they are missing
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  vars_files:
+    - ../roles/stalwart_config/defaults/main.yml
+  vars:
+    stalwart_admin_password: test
+    stalwart_mgmt_url: http://127.0.0.1:1
+  tasks:
+    - name: Make a directory for the stand-in
+      ansible.builtin.tempfile:
+        state: directory
+      register: stub
+    - name: Write the stand-in (lists the rules; "create" adds one)
+      ansible.builtin.copy:
+        dest: "{{ stub.path }}/stalwart-cli"
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          d=$(dirname "$0")
+          if [ "$1" = create ]; then echo "$*" >> "$d/created"; echo '{"name":"STWT_X"}' >> "$d/rules"; fi
+          if [ "$1" = query ]; then cat "$d/rules"; fi
+    - name: A server with only our rule
+      ansible.builtin.copy:
+        dest: "{{ stub.path }}/rules"
+        mode: "0644"
+        content: |
+          {"name":"RCPT-POLICY"}
+    - name: First run
+      ansible.builtin.include_tasks: ../roles/stalwart_config/tasks/spam_rules.yml
+      vars:
+        stalwart_bin_dir: "{{ stub.path }}"
+    - name: Second run
+      ansible.builtin.include_tasks: ../roles/stalwart_config/tasks/spam_rules.yml
+      vars:
+        stalwart_bin_dir: "{{ stub.path }}"
+    - name: Read what was queued
+      ansible.builtin.slurp:
+        src: "{{ stub.path }}/created"
+      register: created
+    - name: One update was queued
+      ansible.builtin.assert:
+        that:
+          - (created.content | b64decode).splitlines() | length == 1
+          - "'maintenanceType=updateRules' in (created.content | b64decode)"
+        quiet: true
+    - name: Remove the stand-in
+      ansible.builtin.file:
+        path: "{{ stub.path }}"
+        state: absent

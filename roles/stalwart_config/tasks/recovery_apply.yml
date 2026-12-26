@@ -1,0 +1,112 @@
+---
+# Applies {{ stalwart_recovery_plan }} through a temporary recovery instance,
+# marks the server as bootstrapped and starts the regular service again.
+- name: Apply a plan through a temporary recovery instance
+  block:
+    - name: Stop the regular service
+      ansible.builtin.systemd_service:
+        name: "{{ stalwart_service_name }}"
+        state: stopped
+      failed_when: false
+
+    - name: Start Stalwart in recovery mode
+      ansible.builtin.command:
+        argv:
+          - systemd-run
+          - "--unit={{ stalwart_recovery_unit }}"
+          - --collect
+          - "--uid={{ stalwart_system_user | default('stalwart') }}"
+          - "--gid={{ stalwart_system_group | default('stalwart') }}"
+          - --setenv=STALWART_RECOVERY_MODE=1
+          - "--setenv=STALWART_RECOVERY_MODE_PORT={{ stalwart_recovery_port }}"
+          - "--setenv=STALWART_RECOVERY_ADMIN={{ stalwart_admin_user }}:{{ stalwart_admin_password }}"
+          - "{{ stalwart_bin_dir }}/stalwart"
+          - --config
+          - "{{ stalwart_config_dir }}/config.json"
+      no_log: true
+      changed_when: true
+
+    - name: Wait for the recovery listener
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: "{{ stalwart_recovery_port }}"
+        timeout: 60
+
+    - name: Apply the plan through the recovery instance
+      ansible.builtin.command:
+        argv: ["{{ stalwart_bin_dir }}/stalwart-cli", apply, --file, "{{ stalwart_recovery_plan }}", --quiet, --no-color]
+      environment:
+        STALWART_URL: "http://127.0.0.1:{{ stalwart_recovery_port }}"
+        STALWART_USER: "{{ stalwart_admin_user }}"
+        STALWART_PASSWORD: "{{ stalwart_admin_password }}"
+      changed_when: true
+
+    - name: Mark the deployment as bootstrapped
+      ansible.builtin.file:
+        path: "{{ stalwart_config_dir }}/.bootstrapped"
+        state: touch
+        owner: root
+        group: root
+        mode: "0644"
+        modification_time: preserve
+        access_time: preserve
+  rescue:
+    - name: Read the log of the recovery instance
+      ansible.builtin.command:
+        argv: [journalctl, -u, "{{ stalwart_recovery_unit }}", --no-pager, -o, cat, --since=-10min]
+      register: stalwart_recovery_log
+      changed_when: false
+      failed_when: false
+
+    - name: Fail with the log of the recovery instance
+      ansible.builtin.fail:
+        msg: |-
+          Bootstrapping through the recovery instance failed. Log of {{ stalwart_recovery_unit }}:
+          {% for l in stalwart_recovery_log.stdout_lines | map('regex_replace', '\\x1b\\[[0-9;]*m', '') | select | unique | list %}
+            {{ l | truncate(400) }}
+          {% endfor %}
+          What stalwart-cli said: {{ ((stalwart_apply_mgmt.stderr | default('')) ~ ' ' ~ (ansible_failed_result.stderr | default(''))) | trim | truncate(600) }}
+          {# Enrichment, only after a failure: the plan is the authority, so nothing is checked beforehand. #}
+          {% if (((stalwart_apply_mgmt.stderr | default('')) ~ (ansible_failed_result.stderr | default(''))) is search('unresolved id|Id reference .* not found')) %}
+          {% set present_domains = stalwart_domains | selectattr('state', 'equalto', 'present') | map(attribute='name') | list %}
+          {% set refs = namespace(l=[]) %}
+          {% for e in stalwart_accounts_norm + stalwart_lists_norm + stalwart_groups_norm if e.state == 'present' %}
+          {% set refs.l = refs.l + [e.domain] %}
+          {% for a in e.aliases | default([]) %}{% set refs.l = refs.l + [(a if a is string else a.address).split('@')[1]] %}{% endfor %}
+          {% endfor %}
+          Hint: accounts, lists or aliases refer to domain(s) {{ refs.l | unique | reject('in', present_domains) | list | join(', ') }} that are not present entries of stalwart_domains.
+          Add the domain, or mark the entries that use it `state: absent` (also when the domain itself is being removed).
+          {% endif %}
+          {% if (((stalwart_apply_mgmt.stderr | default('')) ~ (ansible_failed_result.stderr | default(''))) is search('unresolved id|Id reference .* not found|memberGroupIds')) %}
+          {% set group_addrs = stalwart_groups_norm | selectattr('state', 'equalto', 'present') | map(attribute='name') | zip(stalwart_groups_norm | selectattr('state', 'equalto', 'present') | map(attribute='domain')) | map('join', '@') | list %}
+          {% set used = namespace(l=[]) %}
+          {% for e in stalwart_accounts_norm if e.state == 'present' %}{% set used.l = used.l + (e.groups | default([])) %}{% endfor %}
+          {% if used.l | unique | reject('in', group_addrs) | list | length > 0 %}
+          Hint: accounts list the group(s) {{ used.l | unique | reject('in', group_addrs) | list | join(', ') }} in `groups`, which are not present entries of stalwart_groups.
+          {% endif %}
+          {% endif %}
+          {% if stalwart_recovery_log.stdout is search('prior to 1\\.0|Unsupported database schema') %}
+          Cause: {{ stalwart_data_dir | default('/var/lib/stalwart') }} holds a data store written by a 0.x Stalwart, which 1.x cannot open.
+          Stop the service and move that directory away (for example mv {{ stalwart_data_dir | default('/var/lib/stalwart') }} {{ stalwart_data_dir | default('/var/lib/stalwart') }}-0x), then run again.
+          {% endif %}
+          More: journalctl -u {{ stalwart_recovery_unit }} -u {{ stalwart_service_name }} --no-pager -n 100 on {{ inventory_hostname }}
+  always:
+    - name: Make sure the recovery instance is gone
+      ansible.builtin.systemd_service:
+        name: "{{ stalwart_recovery_unit }}"
+        state: stopped
+      failed_when: false
+
+    - name: Wait for the recovery port to be released
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: "{{ stalwart_recovery_port }}"
+        state: stopped
+        timeout: 30
+      failed_when: false
+
+    - name: Bring the regular service back even if the apply failed
+      ansible.builtin.systemd_service:
+        name: "{{ stalwart_service_name }}"
+        state: started
+      failed_when: false

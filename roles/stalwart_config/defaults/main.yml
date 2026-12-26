@@ -70,6 +70,13 @@ stalwart_acme_default_provider: "{{ (stalwart_acme_providers | map(attribute='na
 #       - ebay@example.org          # The role owns the list: other aliases are removed. Left out
 #       - shop@other.example        # keeps the server's aliases, [] removes them all.
 #       - {address: old@example.org, enabled: false}   # kept, but refuses mail (550 at RCPT TO)
+#     send_as_domains: [me.example.org]  # optional; the account may send with ANY address of these
+#                                   # domains (exact match, no subdomains of them), not only its
+#                                   # own. This includes addresses that belong to others there, so use
+#                                   # it for a domain that is the account's alone. Sets
+#                                   # MtaStageAuth.mustMatchSender, which the role then owns. [] removes
+#                                   # the permission; deleting the key from every account leaves the
+#                                   # server's rule in place. It does not receive mail (see catch_all).
 #     forward_to: me@elsewhere.org  # optional; a Sieve script `stalwart-forward` redirects every
 #                                   # message to this one address. The envelope sender becomes the
 #                                   # account's own address, which keeps SPF at the receiver
@@ -412,3 +419,11 @@ stalwart_dns_field_meta:
   dnsimple:
     auth_token: { name: token, type: SecretKey }
     account_id: { name: accountIdentifier, type: String }
+
+# Stalwart's spam filter rules, scores and DNS blocklists. The server only downloads them by itself
+# while it has no rule at all, which is not the case once this role has added one (recipient
+# policies). true: when the server has no built-in (STWT_) rule, the role starts the download
+# (from SpamSettings.spamFilterRulesUrl) and waits for it. Rules that are already there are not
+# updated. false leaves it alone.
+stalwart_spam_rules_fetch: true
+stalwart_spam_rules_retries: 24    # 5 s apart
