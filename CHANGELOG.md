@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `scripts/thunderbird-qr`: a QR code that sets up an account, with its password, in Thunderbird for Android.
+
 - stalwart_config: a fresh server is installed with its listeners only, started normally so that Stalwart creates its own defaults (routes, queues, roles, spam rule download, ...), and then configured through the management listener. Before, the whole plan went in through the recovery instance, which made Stalwart skip the defaults of every kind the plan touched. Existing servers are not affected.
 
 - stalwart_config: creates the outbound routes `mx` and `local` that its routing rules refer to. Stalwart skips them once any route exists.

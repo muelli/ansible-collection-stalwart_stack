@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Show a QR code that sets up a mail account in Thunderbird for Android.
+
+The password is asked for (or read from stdin when piped), never taken as an
+argument, so it stays out of the shell history and the process list.
+
+Format:
+https://github.com/thunderbird/thunderbird-android/blob/main/feature/migration/qrcode/qr-code-format.md
+"""
+
+import argparse
+import getpass
+import json
+import os
+import subprocess
+import sys
+
+TLS, PASSWORD_CLEARTEXT, IMAP, SMTP = 3, 1, 0, 0
+
+
+def payload(args, password):
+    incoming = [IMAP, args.server, 993, TLS, PASSWORD_CLEARTEXT, args.address,
+                None, password]
+    outgoing = [SMTP, args.server, 465, TLS, PASSWORD_CLEARTEXT, args.address,
+                password]
+    identities = [[address, args.name or args.address.split("@")[0]]
+                  for address in [args.address, *args.identity]]
+    # format version 1, QR code 1 of 1, one account
+    return json.dumps([1, [1, 1], incoming, [[outgoing, *identities]]],
+                      ensure_ascii=False, separators=(",", ":"))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("address", help="mail address, also the login")
+    parser.add_argument("-s", "--server", required=True,
+                        help="IMAP (993) and SMTP (465) host name")
+    parser.add_argument("-n", "--name", help="sender name")
+    parser.add_argument("-i", "--identity", action="append", default=[],
+                        metavar="ADDRESS",
+                        help="further sender address (repeatable)")
+    parser.add_argument("-o", "--output", metavar="FILE.png",
+                        help="write a PNG instead of drawing in the terminal")
+    args = parser.parse_args()
+
+    for address in [args.address, *args.identity]:
+        if "@" not in address or not address.isascii():
+            parser.error("not an ASCII mail address: %r" % address)
+    if sys.stdin.isatty():
+        password = getpass.getpass("Password for %s: " % args.address)
+    else:
+        password = sys.stdin.readline().rstrip("\r\n")
+    if not password:
+        parser.error("empty password")
+
+    if args.output:
+        os.umask(0o077)
+        target = ["-t", "PNG", "-o", args.output]
+    else:
+        target = ["-t", "ANSIUTF8", "-o", "-"]
+    try:
+        subprocess.run(["qrencode", *target], input=payload(args, password).encode(),
+                       check=True)
+    except FileNotFoundError:
+        sys.exit("qrencode is not installed")
+    except subprocess.CalledProcessError as error:
+        sys.exit(error.returncode)
+    print("This code contains the password: do not share or keep it.",
+          file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

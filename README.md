@@ -450,6 +450,12 @@ List the origins of browser apps such as Bulwark in `stalwart_cors_origins`
 adds, and sends no CORS headers to any other origin. Stalwart's own
 `Http.usePermissiveCors` (all origins) stays off (`stalwart_permissive_cors`).
 
+### Setting up a phone
+
+`scripts/thunderbird-qr user@example.org -s mail.example.org` asks for the password and draws a QR code that
+Thunderbird for Android imports (mail only, no calendars or contacts). The code holds the password in clear text.
+It needs `qrencode`.
+
 ## Removing things
 
 * Entries of `stalwart_domains`, `stalwart_accounts`, `stalwart_groups`, `stalwart_lists`,
