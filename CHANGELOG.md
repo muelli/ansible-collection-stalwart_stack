@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- bulwark: Bulwark 1.26.0 (the new default; <https://github.com/bulwarkmail/webmail/releases/tag/1.26.0>).
+
 - bulwark: Bulwark 1.25.2 (the new default; <https://github.com/bulwarkmail/webmail/releases/tag/1.25.2>).
 
 - `scripts/thunderbird-qr`: a QR code that sets up an account, with its password, in Thunderbird for Android.
