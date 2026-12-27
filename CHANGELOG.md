@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- bulwark: Bulwark 1.26.1 (the new default; <https://github.com/bulwarkmail/webmail/releases/tag/1.26.1>).
+
 - bulwark: Bulwark 1.26.0 (the new default; <https://github.com/bulwarkmail/webmail/releases/tag/1.26.0>).
 
 - bulwark: Bulwark 1.25.2 (the new default; <https://github.com/bulwarkmail/webmail/releases/tag/1.25.2>).
