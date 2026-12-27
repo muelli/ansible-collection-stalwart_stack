@@ -1,0 +1,74 @@
+# Daily: move the role defaults to the latest upstream releases and open a PR.
+# Patch releases are merged at once; anything bigger waits for a human.
+# Needs Settings > Actions > General > "Allow GitHub Actions to create and
+# approve pull requests".
+name: Update versions
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency: update-versions
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: bot/update-versions
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Update
+        id: update
+        run: |
+          scripts/update-versions | tee "$RUNNER_TEMP/report"
+          if git diff --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          # patch=true only if no changed component moves its major or minor number
+          awk '$4 == "->" { split($3, a, "."); split($5, b, ".")
+                            if (a[1] != b[1] || a[2] != b[2]) big = 1 }
+               END { print "patch=" (big ? "false" : "true") }' "$RUNNER_TEMP/report" >> "$GITHUB_OUTPUT"
+      # Run here: a PR opened with the workflow token does not start the CI workflow.
+      - name: Test
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          pip install ansible-core ansible-lint pyyaml jinja2
+          tests/run.sh
+      - name: Pull request
+        if: steps.update.outputs.changed == 'true'
+        env:
+          PATCH: ${{ steps.update.outputs.patch }}
+        run: |
+          title="Update upstream versions"
+          body=$(printf '```\n%s\n```\n\n' "$(cat "$RUNNER_TEMP/report")"
+                 git diff -U0 CHANGELOG.md | sed -n 's/^+- /- /p'
+                 printf '\ntests/run.sh passed in [this run](%s/%s/actions/runs/%s).\n' \
+                   "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # leave the branch alone when it already holds exactly this change
+          if ! { git fetch -q origin "$BRANCH" && git diff --quiet FETCH_HEAD; }; then
+            git switch -c "$BRANCH"
+            git commit -am "$title"
+            git push -f origin "$BRANCH"
+          fi
+          if [ -z "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            gh pr create --base master --head "$BRANCH" --title "$title" --body "$body"
+          else
+            gh pr edit "$BRANCH" --body "$body"
+          fi
+          if [ "$PATCH" = true ]; then
+            gh pr merge "$BRANCH" --squash --delete-branch
+          fi
