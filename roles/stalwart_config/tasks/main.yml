@@ -100,6 +100,27 @@
     label: "{{ item.item.name }}"
   when: not item.stat.exists
 
+# A certificate is not always named like the name it serves: below a domain it is the wildcard one.
+- name: Read the names inside the certificates the plan references
+  ansible.builtin.command:
+    argv: [openssl, x509, -noout, -ext, subjectAltName, -in, "{{ item.stat.path }}"]
+  loop: "{{ stalwart_cert_stats.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  register: stalwart_cert_san_output
+  changed_when: false
+  check_mode: false
+
+- name: Remember which names each certificate holds
+  ansible.builtin.set_fact:
+    stalwart_cert_sans: >-
+      {%- set out = {} -%}
+      {%- for r in stalwart_cert_san_output.results -%}
+      {%- set names = r.stdout | regex_findall('DNS:([^,\\s]+)') -%}
+      {%- if names -%}{%- set _ = out.update({r.item.item.name: names | sort}) -%}{%- endif -%}
+      {%- endfor -%}
+      {{ out }}
+
 - name: Reject relay and routing combinations that break SPF
   ansible.builtin.include_tasks: check_relay_spf.yml
 
@@ -303,6 +324,30 @@
     STALWART_PASSWORD: "{{ stalwart_admin_password }}"
   changed_when: true
   when: stalwart_absent_application_ids | length > 0
+
+# The plan matches a Certificate on its names, so there must not be two with the same ones. Earlier
+# versions of the role added one per run for every name served by a wildcard certificate.
+- name: Remove duplicate certificate objects
+  ansible.builtin.script:
+    cmd: >-
+      dedupe_certificates.py
+      {{ {'certs_dir': stalwart_certs_dir, 'sans': stalwart_cert_sans.values() | list} | to_json | quote }}
+    executable: python3
+  environment:
+    STALWART_CLI: "{{ stalwart_bin_dir }}/stalwart-cli"
+    STALWART_URL: "{{ stalwart_mgmt_url }}"
+    STALWART_USER: "{{ stalwart_admin_user }}"
+    STALWART_PASSWORD: "{{ stalwart_admin_password }}"
+  register: stalwart_cert_dedupe
+  changed_when: stalwart_cert_dedupe.stdout | trim | length > 0
+  when:
+    - stalwart_sentinel.stat.exists
+    - stalwart_cert_sans | length > 0
+
+- name: Report the duplicate certificate objects that were removed
+  ansible.builtin.debug:
+    msg: "{{ stalwart_cert_dedupe.stdout_lines }}"
+  when: stalwart_cert_dedupe.stdout_lines | default([]) | length > 0
 
 - name: Apply the plan through the running management listener
   ansible.builtin.command:

@@ -101,41 +101,44 @@
 {%-   set ops.list = ops.list + [{'@type': 'upsert', 'object': 'AcmeProvider', 'matchOn': ['description'], 'value': {'acme-' ~ prov.name: fields}}] -%}
 {%- endfor -%}
 
-{#- Stage 3: certificates synced from Caddy (not for the domains Stalwart orders itself) -#}
+{#- Stage 3: certificates synced from Caddy (not for the domains Stalwart orders itself): the mail
+    domains, the server's host name (no mail domain, but it needs a certificate for the mail ports)
+    and the further names for clients (stalwart_hostnames). One Certificate object per certificate,
+    not per name: names below a domain share its wildcard certificate, and Stalwart files an object
+    under the names inside the certificate (stalwart_cert_sans, read from the files), so an upsert
+    matching on the host name would add another object on every run. -#}
+{%- set domain_names = stalwart_domains | selectattr('state', 'equalto', 'present') | map(attribute='name') | list -%}
+{%- set cert_names = [] -%}
 {%- for domain in stalwart_domains if domain.state == 'present' and domain.certificate | default('caddy') not in ['acme', 'none'] -%}
-{%-   set slug = 'certificate-' ~ (domain.name | replace('.', '-')) -%}
+{%-   set _ = cert_names.append(domain.name) -%}
+{%- endfor -%}
+{%- if stalwart_hostname is defined and stalwart_hostname | length > 0 and stalwart_hostname not in domain_names and not (stalwart_acme_hostname_covered | default(false) | bool) -%}
+{%-   set _ = cert_names.append(stalwart_hostname) -%}
+{%- endif -%}
+{%- for e in stalwart_hostnames | default([]) -%}
+{%-   set h = e.name if e is mapping else e -%}
+{%-   if (e.state | default('present') if e is mapping else 'present') == 'present' and h | length > 0 and h not in domain_names and h != stalwart_hostname | default('') and h not in cert_names -%}
+{%-     set _ = cert_names.append(h) -%}
+{%-   endif -%}
+{%- endfor -%}
+{%- set cert_groups = {} -%}
+{%- for name in cert_names -%}
+{%-   set key = (stalwart_cert_sans | default({})).get(name, [name]) | sort | join(',') -%}
+{%-   set _ = cert_groups.update({key: cert_groups.get(key, []) + [name]}) -%}
+{%- endfor -%}
+{%- set cert_slugs = {} -%}
+{%- for key, names in cert_groups.items() -%}
+{%-   set file = names | sort | first -%}
+{%-   set slug = 'certificate-' ~ (file | replace('.', '-')) -%}
+{%-   for name in names -%}{%- set _ = cert_slugs.update({name: slug}) -%}{%- endfor -%}
+{%-   set san = {} -%}
+{%-   for n in key.split(',') -%}{%- set _ = san.update({n: true}) -%}{%- endfor -%}
 {%-   set ops.list = ops.list + [{
         '@type': 'upsert', 'object': 'Certificate', 'matchOn': ['subjectAlternativeNames'],
         'value': {slug: {
-          'certificate': {'@type': 'File', 'filePath': stalwart_certs_dir ~ '/' ~ domain.name ~ '.crt'},
-          'privateKey': {'@type': 'File', 'filePath': stalwart_certs_dir ~ '/' ~ domain.name ~ '.key'},
-          'subjectAlternativeNames': {domain.name: true}}}}] -%}
-{%- endfor -%}
-
-{#- The host name of the server is not a mail domain but needs a certificate for the mail ports. -#}
-{%- set domain_names = stalwart_domains | selectattr('state', 'equalto', 'present') | map(attribute='name') | list -%}
-{%- if stalwart_hostname is defined and stalwart_hostname | length > 0 and stalwart_hostname not in domain_names and not (stalwart_acme_hostname_covered | default(false) | bool) -%}
-{%-   set ops.list = ops.list + [{
-        '@type': 'upsert', 'object': 'Certificate', 'matchOn': ['subjectAlternativeNames'],
-        'value': {('certificate-' ~ (stalwart_hostname | replace('.', '-'))): {
-          'certificate': {'@type': 'File', 'filePath': stalwart_certs_dir ~ '/' ~ stalwart_hostname ~ '.crt'},
-          'privateKey': {'@type': 'File', 'filePath': stalwart_certs_dir ~ '/' ~ stalwart_hostname ~ '.key'},
-          'subjectAlternativeNames': {stalwart_hostname: true}}}}] -%}
-{%- endif -%}
-
-{#- Further names for clients (stalwart_hostnames): one certificate each, like the host name. -#}
-{%- set seen_hostnames = [] -%}
-{%- for e in stalwart_hostnames | default([]) -%}
-{%- set h = e.name if e is mapping else e -%}
-{%- if (e.state | default('present') if e is mapping else 'present') == 'present' and h | length > 0 and h not in domain_names and h != stalwart_hostname | default('') and h not in seen_hostnames -%}
-{%- set _ = seen_hostnames.append(h) -%}
-{%-   set ops.list = ops.list + [{
-        '@type': 'upsert', 'object': 'Certificate', 'matchOn': ['subjectAlternativeNames'],
-        'value': {('certificate-' ~ (h | replace('.', '-'))): {
-          'certificate': {'@type': 'File', 'filePath': stalwart_certs_dir ~ '/' ~ h ~ '.crt'},
-          'privateKey': {'@type': 'File', 'filePath': stalwart_certs_dir ~ '/' ~ h ~ '.key'},
-          'subjectAlternativeNames': {h: true}}}}] -%}
-{%- endif -%}
+          'certificate': {'@type': 'File', 'filePath': stalwart_certs_dir ~ '/' ~ file ~ '.crt'},
+          'privateKey': {'@type': 'File', 'filePath': stalwart_certs_dir ~ '/' ~ file ~ '.key'},
+          'subjectAlternativeNames': san}}}] -%}
 {%- endfor -%}
 
 {#- Stage 4: domains -#}
@@ -147,7 +150,6 @@
 {%-   set ops.list = ops.list + [{'@type': 'destroy', 'object': 'Certificate', 'value': {'subjectAlternativeNames': domain.name}}] -%}
 {%- endfor -%}
 {%- for domain in stalwart_domains if domain.state == 'present' -%}
-{%-   set slug = 'certificate-' ~ (domain.name | replace('.', '-')) -%}
 {%-   set dns_mgmt = {'@type': 'Automatic', 'dnsServerId': '#dns-' ~ (domain.dns | lower)} if domain.dns is defined else {'@type': 'Manual'} -%}
 {%-   if domain.dns is defined and domain.zone_origin is defined -%}{%- set _ = dns_mgmt.update({'origin': domain.zone_origin}) -%}{%- endif -%}
 {%-   if domain.certificate | default('caddy') == 'acme' -%}
@@ -157,7 +159,7 @@
 {%-   elif domain.certificate | default('caddy') == 'none' -%}
 {%-     set cert_mgmt = {'@type': 'Manual'} -%}
 {%-   else -%}
-{%-     set cert_mgmt = {'@type': 'Manual', 'certificateId': '#' ~ slug} -%}
+{%-     set cert_mgmt = {'@type': 'Manual', 'certificateId': '#' ~ cert_slugs[domain.name]} -%}
 {%-   endif -%}
 {%-   set fields = {
           'name': domain.name,

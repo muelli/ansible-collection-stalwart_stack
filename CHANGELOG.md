@@ -4,6 +4,8 @@
 
 - bulwark: Bulwark 1.26.3 (the new default; <https://github.com/bulwarkmail/webmail/releases/tag/1.26.3>).
 
+- stalwart_config: one Certificate object per certificate. Names served by a wildcard certificate got another object on every run. Duplicates of objects that point at the synced certificate files are removed on the next run.
+
 - stalwart_install: Stalwart 1.4.0 (checksums for x86_64 and aarch64; <https://github.com/stalwartlabs/stalwart/releases/tag/v1.4.0>).
 
 - stalwart_install: Vandelay 2.0.4 (checksums for x86_64 and aarch64; <https://github.com/stalwartlabs/vandelay/releases/tag/v2.0.4>).

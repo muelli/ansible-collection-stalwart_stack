@@ -14,6 +14,7 @@ step "relay SPF check" ansible-playbook -i localhost, -c local tests/relay_spf.y
 step "accounts and lists in the plan" ansible-playbook -i localhost, -c local tests/accounts_plan.yml
 step "sender routing in the plan" ansible-playbook -i localhost, -c local tests/sender_routing.yml
 step "outbound source addresses in the plan" ansible-playbook -i localhost, -c local tests/outbound_ips_plan.yml
+step "certificates in the plan" ansible-playbook -i localhost, -c local tests/certificates_plan.yml
 step "extra host names in the plan" ansible-playbook -i localhost, -c local tests/hostnames_plan.yml
 step "recipient policies and alias flags in the plan" ansible-playbook -i localhost, -c local tests/policies_plan.yml
 step "spam traps in the plan" ansible-playbook -i localhost, -c local tests/spam_traps_plan.yml
