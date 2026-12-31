@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- bulwark: Bulwark 1.26.4 (the new default; <https://github.com/bulwarkmail/webmail/releases/tag/1.26.4>).
+
 - bulwark: Bulwark 1.26.3 (the new default; <https://github.com/bulwarkmail/webmail/releases/tag/1.26.3>).
 
 - stalwart_config: one Certificate object per certificate. Names served by a wildcard certificate got another object on every run. Duplicates of objects that point at the synced certificate files are removed on the next run.
